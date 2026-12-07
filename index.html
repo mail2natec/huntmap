@@ -236,8 +236,11 @@ function loadIntoLive(g){
   if (g.ours) LS.set("hm_cache_ours", g.ours); else localStorage.removeItem("hm_cache_ours");
 }
 // Swap the live data to another group (or a brand-new empty one when id is new)
+// Bumped on every group switch: a sync that started under another group must stop, never touch this one
+let groupEpoch = 0;
 function activateGroup(id, label){
   if (id === groups.active) return;
+  groupEpoch++;
   LS.set("hm_g_" + groups.active, snapshotActive());
   loadIntoLive(LS.get("hm_g_" + id, null));
   localStorage.removeItem("hm_g_" + id);
@@ -599,6 +602,7 @@ function upsertMark(m){
     }
     privateMarks[m.id] = m; savePrivate();
   } else {
+    if (settings.url) m.g = normUrl(settings.url);
     if (privateMarks[m.id]){ delete privateMarks[m.id]; savePrivate(); }
     delete m.private;
     marks[m.id] = m; dirty.add(m.id);
@@ -1028,10 +1032,13 @@ async function signOut(){
 /* ================= SYNC (shared marks only — private marks never leave the phone) ================= */
 async function sb(path, opts){
   opts = opts || {};
+  const ep = groupEpoch;
   const token = await accessToken();
   if (!token) throw new Error("not signed in");
+  if (ep !== groupEpoch) throw Object.assign(new Error("group switched"), {switched:true});
   const headers = Object.assign({apikey: settings.key, Authorization: "Bearer " + token, "Content-Type":"application/json"}, opts.headers || {});
   const r = await fetchT(sbBase() + "/rest/v1/" + path, Object.assign({}, opts, {headers}));
+  if (ep !== groupEpoch) throw Object.assign(new Error("group switched"), {switched:true});
   if (!r.ok){ let t = ""; try{ t = (await r.json()).message || ""; }catch(e){} const err = new Error("HTTP " + r.status + (t ? " – " + t : "")); err.status = r.status; throw err; }
   if (r.status === 204) return null;
   const txt = await r.text(); return txt ? JSON.parse(txt) : null;
@@ -1040,6 +1047,8 @@ let syncing = false;
 async function syncNow(manual){
   if (!syncOn() || syncing) return;
   syncing = true; updateSyncChip("Syncing…");
+  const ep = groupEpoch, here = normUrl(settings.url);
+  const otherGroup = m => m && m.g && m.g !== here;   // a mark stamped by another group's sync project
   try {
     if (auth.family !== true){
       const ok = await sb("rpc/is_family", {method:"POST", body:"{}"});
@@ -1049,28 +1058,30 @@ async function syncNow(manual){
     }
     if (dirty.size){
       const ids = [...dirty];
-      const rows = ids.map(id => marks[id]).filter(m => m && !m.private).map(m => ({id:m.id, data:m, updated:m.updated||Date.now(), deleted:!!m.deleted}));
+      const rows = ids.map(id => marks[id]).filter(m => m && !m.private && !otherGroup(m)).map(m => ({id:m.id, data:m, updated:m.updated||Date.now(), deleted:!!m.deleted}));
       if (rows.length) await sb("marks?on_conflict=id", {method:"POST", headers:{Prefer:"resolution=merge-duplicates,return=minimal"}, body:JSON.stringify(rows)});
       ids.forEach(id => dirty.delete(id)); saveDirty();
     }
     const remote = await sb("marks?select=id,data,updated&limit=5000");
+    if (ep !== groupEpoch) return;
     let changed = false, needPush = false;
     const seen = new Set();
     (remote || []).forEach(r => {
       seen.add(r.id);
       const loc = marks[r.id];
-      if (dirty.has(r.id) || privateMarks[r.id]) return;
+      if (dirty.has(r.id) || privateMarks[r.id] || otherGroup(r.data)) return;
       if (!loc || (r.updated || 0) > (loc.updated || 0)){ marks[r.id] = r.data; changed = true; }
       // This phone has a newer edit or deletion than the server (it never got through): send it again
       else if ((loc.updated || 0) > (r.updated || 0)){ dirty.add(r.id); needPush = true; }
     });
     // Shared marks this phone has that the server has never seen: send them too
-    Object.keys(marks).forEach(id => { if (!seen.has(id) && !dirty.has(id)){ dirty.add(id); needPush = true; } });
+    Object.keys(marks).forEach(id => { if (!seen.has(id) && !dirty.has(id) && !otherGroup(marks[id])){ dirty.add(id); needPush = true; } });
     if (changed){ saveMarks(); renderMarks(); }
     if (needPush){ saveDirty(); syncSoon(); }
     lastSync = Date.now(); syncError = "";
     if (manual) toast("Synced ✔");
   } catch(e){
+    if (e.switched || ep !== groupEpoch) return;
     if (e.status === 401 || e.status === 403){ if (auth) { auth.family = undefined; saveAuth(); } }
     syncError = e.message || "network error"; console.warn("sync", e);
     if (manual) toast("Sync failed: " + syncError, 4000);
