@@ -859,11 +859,8 @@ function pulseMark(m){
     setTimeout(() => el.classList.remove("pulse"), 2300);
   } else if (m.coords && map.getSource("pulse")){
     map.getSource("pulse").setData({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:m.coords}});
-    clearInterval(pulseMark._t); let k = 0;
-    pulseMark._t = setInterval(() => {
-      k++; map.setPaintProperty("pulse-line", "line-opacity", k % 2 ? 0.85 : 0.15);
-      if (k >= 6){ clearInterval(pulseMark._t); map.setPaintProperty("pulse-line", "line-opacity", 0); map.getSource("pulse").setData(EMPTY); }
-    }, 380);
+    clearTimeout(pulseMark._t); map.setPaintProperty("pulse-line", "line-opacity", 0.85);   // one flash for lines and roads
+    pulseMark._t = setTimeout(() => { map.setPaintProperty("pulse-line", "line-opacity", 0); map.getSource("pulse").setData(EMPTY); }, 900);
   }
 }
 
