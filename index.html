@@ -132,7 +132,10 @@
   #viewer .vtop .vt{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #viewer .vtop .vdel{font-size:13px;background:var(--danger);border-radius:8px;padding:6px 10px;color:#fff}
   #viewer .vimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
-  #viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+  #viewer .vimg{overflow:hidden;touch-action:none}
+  #viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none}
+  #viewer .vimg.zoomed .varr{display:none}
+  #viewer .vhint{text-align:center;font-size:11px;color:#888;padding:2px 0 0}
   #viewer .varr{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.18);font-size:22px;color:#fff}
   #viewer .varr.l{left:8px} #viewer .varr.r{right:8px}
   #viewer .vdots{display:flex;gap:6px;justify-content:center;padding:8px}
@@ -660,7 +663,7 @@ function deleteMark(id){
    Each group's photos live in that group's own sync project (private storage + a "photos" list).
    Photos taken without signal wait on this phone in a queue tagged with their group, and only upload
    while that group is open. Files are shrunk on the phone, which also removes hidden GPS data. */
-const PHOTO_FULL = 1600, PHOTO_THUMB = 320;
+const PHOTO_FULL = 2048, PHOTO_THUMB = 320;   // full size is large enough to zoom into
 const IDB = (() => {
   let dbp = null;
   const db = () => dbp || (dbp = new Promise((res, rej) => {
@@ -696,7 +699,7 @@ async function shrinkPhoto(file){
   const make = (max, q) => { const s = Math.min(1, max / Math.max(W, H)); const c = document.createElement("canvas");
     c.width = Math.round(W * s); c.height = Math.round(H * s); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
     return new Promise(r => c.toBlob(b => r(b), "image/jpeg", q)); };
-  const full = await make(PHOTO_FULL, 0.8), thumb = await make(PHOTO_THUMB, 0.72);
+  const full = await make(PHOTO_FULL, 0.82), thumb = await make(PHOTO_THUMB, 0.72);
   const s = Math.min(1, PHOTO_FULL / Math.max(W, H));
   return {full: await full.arrayBuffer(), thumb: await thumb.arrayBuffer(), w: Math.round(W * s), h: Math.round(H * s)};
 }
@@ -807,7 +810,11 @@ function renderPhotoGrid(){
       ${p.pending ? `<span class="pend">⏳ Waiting for signal</span>` : `<span class="cap">${esc(fmtShort(p.created))} · ${esc(p.by_name || "")}</span>`}</button>`).join("")
     + `<button class="padd" data-act="photo-add"><b>📷</b>Add photo</button>`;
   g.querySelectorAll("img").forEach((img, i) => fillImg(img, list[i], false));
-  const st = $("#pstaged");
+}
+// New photos picked in this Edit session, each with a caption box. Redrawn only when one is added or removed,
+// so a background sync never interrupts typing.
+function renderStaged(){
+  const st = $("#pstaged"); if (!st) return;
   st.innerHTML = stagedPhotos.map(s => `<div class="pstage"><img src="${s.url}" alt=""><input type="text" maxlength="200" placeholder="Caption (optional)" data-stage="${s.id}" value="${esc(s.caption)}"><button class="btn small" data-act="photo-unstage" data-id="${s.id}">✕</button></div>`).join("")
     + (stagedPhotos.length ? `<p class="muted" style="margin:4px 0 0">New photo${stagedPhotos.length === 1 ? "" : "s"} upload when you tap Save.</p>` : "");
   st.querySelectorAll("input[data-stage]").forEach(inp => inp.addEventListener("input", () => { const s = stagedPhotos.find(x => x.id === inp.dataset.stage); if (s) s.caption = inp.value; }));
@@ -816,14 +823,14 @@ function fmtShort(ms){ try { return new Date(ms).toLocaleDateString(undefined, {
 function wirePhotoSection(){
   stagedPhotos.forEach(s => URL.revokeObjectURL(s.url)); stagedPhotos = [];
   if (!$("#photoSec")) return;
-  renderPhotoGrid();
+  renderPhotoGrid(); renderStaged();
   const pick = async e => {
     const files = [...e.target.files]; e.target.value = ""; $("#pmenu").style.display = "none";
     for (const f of files.slice(0, 10)){
       try { const r = await shrinkPhoto(f); stagedPhotos.push(Object.assign(r, {id: uid(), caption: "", created: Date.now(), url: URL.createObjectURL(new Blob([r.thumb], {type:"image/jpeg"}))})); }
       catch(err){ toast("Couldn't read that photo"); }
     }
-    renderPhotoGrid();
+    renderStaged();
   };
   $("#pCam").addEventListener("change", pick); $("#pLib").addEventListener("change", pick);
   $("#fPriv").addEventListener("change", e => { $("#photoSec").style.display = e.target.checked ? "none" : "block"; $("#photoPrivNote").style.display = e.target.checked ? "block" : "none"; });
@@ -836,8 +843,9 @@ function openViewer(markId, i){
   let v = document.getElementById("viewer");
   if (!v){ v = document.createElement("div"); v.id = "viewer"; document.body.appendChild(v);
     let x0 = null;
-    v.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, {passive:true});
-    v.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50 && !(viewer && viewer.editCap)) stepViewer(dx < 0 ? 1 : -1); }, {passive:true});
+    v.addEventListener("touchstart", e => { x0 = (e.touches.length === 1 && zoom.s <= 1.01) ? e.touches[0].clientX : null; }, {passive:true});
+    v.addEventListener("touchmove", e => { if (e.touches.length > 1 || zoom.s > 1.01) x0 = null; }, {passive:true});
+    v.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50 && zoom.s <= 1.01 && !(viewer && viewer.editCap)) stepViewer(dx < 0 ? 1 : -1); }, {passive:true});
   }
   renderViewer();
 }
@@ -858,7 +866,54 @@ function renderViewer(){
       : `${p.caption ? `<div>${esc(p.caption)}</div>` : ""}${!p.pending && canManage(p) ? `<button class="vedit" data-act="cap-edit">✏️ ${p.caption ? "Edit" : "Add"} caption</button>` : ""}`}
       <div class="muted">${p.pending ? "⏳ Waiting for signal · " : ""}${esc(fmtDate(p.created))}${p.by_name ? " · added by " + esc(p.by_name) : ""}${groupCount() > 1 ? " · " + esc(activeGroup().label) : ""}</div></div>`;
   fillImg(v.querySelector(".vimg img"), p, true);
+  wireZoom(v.querySelector(".vimg"));
 }
+// Zoom: pinch or double-tap on a phone, mouse wheel or double-click on a computer; drag to look around.
+let zoom = {s:1, x:0, y:0};
+function wireZoom(box){
+  const img = box.querySelector("img"); zoom = {s:1, x:0, y:0};
+  const apply = anim => { img.style.transition = anim ? "transform .2s" : "none"; img.style.transform = `translate(${zoom.x}px,${zoom.y}px) scale(${zoom.s})`; box.classList.toggle("zoomed", zoom.s > 1.01); };
+  const clamp = () => {
+    const mx = Math.max(0, (img.offsetWidth * zoom.s - box.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * zoom.s - box.clientHeight) / 2);
+    zoom.x = Math.min(mx, Math.max(-mx, zoom.x)); zoom.y = Math.min(my, Math.max(-my, zoom.y));
+  };
+  // keep the spot under the fingers (or cursor) in place while the scale changes
+  const zoomAt = (s1, cx, cy) => {
+    const r = box.getBoundingClientRect(), mx = cx - r.left - r.width / 2, my = cy - r.top - r.height / 2;
+    s1 = Math.min(5, Math.max(1, s1));
+    zoom.x = mx - (mx - zoom.x) * s1 / zoom.s; zoom.y = my - (my - zoom.y) * s1 / zoom.s; zoom.s = s1;
+    if (s1 <= 1.01){ zoom = {s:1, x:0, y:0}; } clamp();
+  };
+  let t0 = null, lastTap = 0;
+  box.addEventListener("touchstart", e => {
+    if (e.touches.length === 2){
+      const [a, b] = e.touches; t0 = {pinch:true, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: zoom.s};
+    } else if (e.touches.length === 1){
+      const t = e.touches[0], now = Date.now();
+      if (now - lastTap < 300){ zoomAt(zoom.s > 1.01 ? 1 : 2.5, t.clientX, t.clientY); apply(true); lastTap = 0; t0 = null; return; }
+      lastTap = now; t0 = {pinch:false, x: t.clientX, y: t.clientY, zx: zoom.x, zy: zoom.y};
+    }
+  }, {passive:true});
+  box.addEventListener("touchmove", e => {
+    if (!t0) return;
+    if (t0.pinch && e.touches.length === 2){
+      e.preventDefault();
+      const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      zoomAt(t0.s * d / t0.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); apply(false);
+    } else if (!t0.pinch && zoom.s > 1.01 && e.touches.length === 1){
+      e.preventDefault();
+      const t = e.touches[0]; zoom.x = t0.zx + t.clientX - t0.x; zoom.y = t0.zy + t.clientY - t0.y; clamp(); apply(false);
+      if (Math.abs(t.clientX - t0.x) + Math.abs(t.clientY - t0.y) > 10) lastTap = 0;
+    }
+  }, {passive:false});
+  box.addEventListener("touchend", e => { if (e.touches.length === 0) t0 = null; else if (e.touches.length === 1 && t0 && t0.pinch){ const t = e.touches[0]; t0 = {pinch:false, x: t.clientX, y: t.clientY, zx: zoom.x, zy: zoom.y}; } }, {passive:true});
+  box.addEventListener("wheel", e => { e.preventDefault(); zoomAt(zoom.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY); apply(false); }, {passive:false});
+  box.addEventListener("dblclick", e => { zoomAt(zoom.s > 1.01 ? 1 : 2.5, e.clientX, e.clientY); apply(true); });
+  box.addEventListener("mousedown", e => { if (zoom.s > 1.01 && !e.target.closest("button")){ zoomDrag = {x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y, clamp, apply}; e.preventDefault(); } });
+}
+let zoomDrag = null;
+window.addEventListener("mousemove", e => { if (!zoomDrag || !viewer) return; zoom.x = zoomDrag.zx + e.clientX - zoomDrag.x; zoom.y = zoomDrag.zy + e.clientY - zoomDrag.y; zoomDrag.clamp(); zoomDrag.apply(false); });
+window.addEventListener("mouseup", () => { zoomDrag = null; });
 async function deleteViewerPhoto(){
   const list = photosFor(viewer.markId), p = list[viewer.i]; if (!p) return;
   if (p.pending){
@@ -891,7 +946,7 @@ function afterPhotoChange(){
   if (!photosFor(viewer.markId).length) closeViewer(); else renderViewer();
   refreshPhotoViews();
 }
-document.addEventListener("keydown", e => { if (!viewer || viewer.editCap) return; if (e.key === "ArrowRight") stepViewer(1); else if (e.key === "ArrowLeft") stepViewer(-1); else if (e.key === "Escape") closeViewer(); });
+document.addEventListener("keydown", e => { if (!viewer || viewer.editCap) return; if (zoom.s > 1.01 && e.key !== "Escape") return; if (e.key === "ArrowRight") stepViewer(1); else if (e.key === "ArrowLeft") stepViewer(-1); else if (e.key === "Escape") closeViewer(); });
 window.addEventListener("online", () => uploadPhotos());
 
 let popup = null;
@@ -1608,7 +1663,7 @@ document.addEventListener("click", async e => {
     case "photo-add": { const mnu = $("#pmenu"); if (mnu) mnu.style.display = mnu.style.display === "none" ? "block" : "none"; break; }
     case "photo-cam": $("#pCam").click(); break;
     case "photo-lib": $("#pLib").click(); break;
-    case "photo-unstage": { const s0 = stagedPhotos.find(x => x.id === id); if (s0) URL.revokeObjectURL(s0.url); stagedPhotos = stagedPhotos.filter(x => x.id !== id); renderPhotoGrid(); break; }
+    case "photo-unstage": { const s0 = stagedPhotos.find(x => x.id === id); if (s0) URL.revokeObjectURL(s0.url); stagedPhotos = stagedPhotos.filter(x => x.id !== id); renderStaged(); break; }
     case "photo-close": closeViewer(); break;
     case "photo-prev": stepViewer(-1); break;
     case "photo-next": stepViewer(1); break;
