@@ -833,7 +833,7 @@ function wirePhotoSection(){
     renderStaged();
   };
   $("#pCam").addEventListener("change", pick); $("#pLib").addEventListener("change", pick);
-  $("#fPriv").addEventListener("change", e => { $("#photoSec").style.display = e.target.checked ? "none" : "block"; $("#photoPrivNote").style.display = e.target.checked ? "block" : "none"; });
+  if ($("#fPriv")) $("#fPriv").addEventListener("change", e => { $("#photoSec").style.display = e.target.checked ? "none" : "block"; $("#photoPrivNote").style.display = e.target.checked ? "block" : "none"; });
 }
 // ---- Full-screen viewer ----
 let viewer = null;   // {markId, i}
@@ -1119,7 +1119,9 @@ function openMarkForm(m){
     <div class="typegrid" id="typegrid">${types.map(t => `<button data-type="${t.id}" class="${t.id===m.type?"sel":""}"><span class="e">${t.e}</span>${t.label}</button>`).join("")}</div>
     <label>Name</label><input type="text" id="fName" maxlength="80" placeholder="e.g. Ridge ladder stand" value="${esc(m.name||"")}">
     <label>Notes</label><textarea id="fNotes" placeholder="Wind, card checks, sightings…">${esc(m.notes||"")}</textarea>
-    <div class="toggle" style="border:0;margin-top:6px"><span>🔒 Private <span class="muted">— stays on this phone, never shared</span></span><input type="checkbox" id="fPriv" ${m.private?"checked":""}></div>
+    ${isNew || m.private || isMine(m)
+      ? `<div class="toggle" style="border:0;margin-top:6px"><span>🔒 Private <span class="muted">— stays on this phone, never shared</span></span><input type="checkbox" id="fPriv" ${m.private?"checked":""}></div>`
+      : `<p class="muted" style="margin:10px 0 0">👪 Shared mark added by ${esc(m.by)}</p>`}
     ${photoSectionHtml(m)}
     ${m.kind==="line" ? `<div id="roadStatus" style="display:${ROAD_TYPES.includes(m.type) ? "block" : "none"}"><label>Road status</label>
       <div class="seg" id="draftSeg"><button data-draft="1" class="${m.draft ? "sel" : ""}">✏️ Draft</button><button data-draft="0" class="${m.draft ? "" : "sel"}">✅ Finished</button></div>
@@ -1141,16 +1143,23 @@ function openMarkForm(m){
   });
   wirePhotoSection();
 }
+// Is this one of my marks? New marks record the sign-in ID of whoever added them; older ones only have a name.
+function isMine(m){
+  const me = auth ? myUid() : "";
+  if (m.byUid && me) return m.byUid === me;
+  return !m.by || m.by === (settings.name || "");
+}
 function readMarkForm(){
   editing.name = $("#fName").value.trim();
   editing.notes = $("#fNotes").value.trim();
-  editing.private = $("#fPriv").checked;
+  if ($("#fPriv")) editing.private = $("#fPriv").checked;   // only shown on your own (or new) marks
   if (!ROAD_TYPES.includes(editing.type)) delete editing.draft;
 }
 function saveMarkForm(){
   if (!editing) return;
   readMarkForm();
   if (!editing.created) editing.created = Date.now();
+  if (!getMark(editing.id) && auth && !editing.byUid){ const me = myUid(); if (me) editing.byUid = me; }
   const priv = editing.private, markId = editing.id, staged = stagedPhotos; stagedPhotos = [];
   upsertMark(editing); editing = null; closeSheet();
   if (staged.length && !priv){ queuePhotos(markId, staged); toast("Saved · " + staged.length + " photo" + (staged.length === 1 ? "" : "s") + (syncOn() && navigator.onLine ? " uploading" : " will upload when there's signal"), 3500); }
