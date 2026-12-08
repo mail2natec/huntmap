@@ -463,7 +463,7 @@ let glLost = false;
 map.on("webglcontextlost", () => { glLost = true; });
 function recoverMap(){
   if (!glLost || document.visibilityState !== "visible") return;
-  if ((mode === "line" || mode === "measure" || mode === "extend") && draft.length){ clearTimeout(recoverMap._t); recoverMap._t = setTimeout(recoverMap, 3000); return; }
+  if (((mode === "line" || mode === "measure" || mode === "extend") && draft.length) || editing || viewer){ clearTimeout(recoverMap._t); recoverMap._t = setTimeout(recoverMap, 3000); return; }
   glLost = false; location.reload();
 }
 map.on("webglcontextrestored", recoverMap);
@@ -830,11 +830,31 @@ function wirePhotoSection(){
       try { const r = await shrinkPhoto(f); stagedPhotos.push(Object.assign(r, {id: uid(), caption: "", created: Date.now(), url: URL.createObjectURL(new Blob([r.thumb], {type:"image/jpeg"}))})); }
       catch(err){ toast("Couldn't read that photo"); }
     }
-    renderStaged();
+    renderStaged(); saveDraft();
   };
   $("#pCam").addEventListener("change", pick); $("#pLib").addEventListener("change", pick);
   if ($("#fPriv")) $("#fPriv").addEventListener("change", e => { $("#photoSec").style.display = e.target.checked ? "none" : "block"; $("#photoPrivNote").style.display = e.target.checked ? "block" : "none"; });
 }
+// ---- Unsaved-mark draft: survives the phone closing the app while the camera or photo picker is open ----
+function saveDraft(){
+  if (!editing || !$("#fName")) return;
+  readMarkForm();
+  const d = {g: hereUrl(), at: Date.now(), editing: JSON.parse(JSON.stringify(editing)),
+             staged: stagedPhotos.map(x => ({id:x.id, full:x.full, thumb:x.thumb, w:x.w, h:x.h, caption:x.caption, created:x.created}))};
+  return IDB.put("cache", "__draft", d).catch(() => {});
+}
+function clearDraft(){ IDB.del("cache", "__draft").catch(() => {}); }
+async function restoreDraft(){
+  const d = await IDB.get("cache", "__draft").catch(() => null);
+  if (!d || editing || d.g !== hereUrl() || Date.now() - d.at > 6 * 3600e3) return;
+  openMarkForm(d.editing);
+  stagedPhotos = (d.staged || []).map(x => Object.assign({}, x, {url: URL.createObjectURL(new Blob([x.thumb], {type:"image/jpeg"}))}));
+  renderStaged();
+  toast("Picked up your unsaved mark" + (stagedPhotos.length ? " and photo" + (stagedPhotos.length === 1 ? "" : "s") : "") + " — tap Save to keep it", 4500);
+}
+map.on("load", () => setTimeout(restoreDraft, 600));
+let draftTimer = null;
+document.addEventListener("input", e => { if (editing && e.target.closest && e.target.closest("#sheet")){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 800); } });
 // ---- Full-screen viewer ----
 let viewer = null;   // {markId, i}
 function openViewer(markId, i){
@@ -1108,7 +1128,7 @@ document.addEventListener("visibilitychange", () => { if (track && document.visi
 /* ================= SHEETS ================= */
 function openSheet(html){ $("#sheet").innerHTML = html; $("#sheetWrap").style.display = "flex"; }
 function closeSheet(){ $("#sheetWrap").style.display = "none"; $("#sheet").innerHTML = ""; }
-$("#sheetWrap").addEventListener("click", e => { if (e.target.id === "sheetWrap") closeSheet(); });
+$("#sheetWrap").addEventListener("click", e => { if (e.target.id === "sheetWrap"){ if (editing){ clearDraft(); editing = null; } closeSheet(); } });
 
 let editing = null;
 function openMarkForm(m){
@@ -1161,7 +1181,7 @@ function saveMarkForm(){
   if (!editing.created) editing.created = Date.now();
   if (!getMark(editing.id) && auth && !editing.byUid){ const me = myUid(); if (me) editing.byUid = me; }
   const priv = editing.private, markId = editing.id, staged = stagedPhotos; stagedPhotos = [];
-  upsertMark(editing); editing = null; closeSheet();
+  upsertMark(editing); editing = null; closeSheet(); clearDraft();
   if (staged.length && !priv){ queuePhotos(markId, staged); toast("Saved · " + staged.length + " photo" + (staged.length === 1 ? "" : "s") + (syncOn() && navigator.onLine ? " uploading" : " will upload when there's signal"), 3500); }
   else toast(priv ? "Saved privately on this phone" + (staged.length ? " (photos are for shared marks)" : "") : "Saved");
   staged.forEach(x => URL.revokeObjectURL(x.url));
@@ -1667,12 +1687,12 @@ document.addEventListener("click", async e => {
       endTrack(); toast("Track discarded"); break;
     case "track-center": if (myPos) map.easeTo({center:myPos, zoom:Math.max(map.getZoom(), 16)}); else toast("Waiting for GPS…"); break;
     case "mark-save": saveMarkForm(); break;
-    case "sheet-cancel": editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
+    case "sheet-cancel": if (editing) clearDraft(); editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
     case "photo-view": openViewer(id, +el.dataset.i || 0); break;
     case "photo-add": { const mnu = $("#pmenu"); if (mnu) mnu.style.display = mnu.style.display === "none" ? "block" : "none"; break; }
-    case "photo-cam": $("#pCam").click(); break;
-    case "photo-lib": $("#pLib").click(); break;
-    case "photo-unstage": { const s0 = stagedPhotos.find(x => x.id === id); if (s0) URL.revokeObjectURL(s0.url); stagedPhotos = stagedPhotos.filter(x => x.id !== id); renderStaged(); break; }
+    case "photo-cam": saveDraft(); $("#pCam").click(); break;
+    case "photo-lib": saveDraft(); $("#pLib").click(); break;
+    case "photo-unstage": { const s0 = stagedPhotos.find(x => x.id === id); if (s0) URL.revokeObjectURL(s0.url); stagedPhotos = stagedPhotos.filter(x => x.id !== id); renderStaged(); saveDraft(); break; }
     case "photo-close": closeViewer(); break;
     case "photo-prev": stepViewer(-1); break;
     case "photo-next": stepViewer(1); break;
