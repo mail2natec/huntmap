@@ -108,6 +108,38 @@
   .pop .sec{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
   .pop .note{white-space:pre-wrap;margin:6px 0;font-size:13px}
   .pop a{color:#8fd19e}
+  .pstrip{display:flex;gap:6px;margin:8px 0 3px}
+  .pstrip .ph{width:68px;height:68px;border-radius:9px;overflow:hidden;position:relative;flex:0 0 auto;border:1px solid var(--line);padding:0;background:#151c17}
+  .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .ph img.ld,.ph img.off{opacity:0}
+  .ph .more{position:absolute;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;font-weight:700;font-size:16px;color:#fff}
+  .ph .pend{position:absolute;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;text-align:center;font-size:11px;font-weight:600;padding:4px;color:#fff}
+  .ph .cap{position:absolute;left:0;right:0;bottom:0;font-size:10px;padding:3px 5px;background:linear-gradient(transparent,rgba(0,0,0,.8));color:#fff;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .pgrid .ph{aspect-ratio:1;border-radius:10px;overflow:hidden;position:relative;border:1px solid var(--line);padding:0;background:#151c17}
+  .padd{aspect-ratio:1;border:2px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:12px;font-weight:600}
+  .padd b{font-size:24px}
+  .h3x{text-transform:none;letter-spacing:0;font-weight:400}
+  .pmenu{background:#151c17;border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
+  .pmenu button{display:block;width:100%;text-align:left;padding:12px;border-bottom:1px solid var(--line);font-weight:600}
+  .pmenu button:last-child{border:0}
+  .pstage{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .pstage img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:0 0 auto}
+  .pstage input{flex:1;min-width:0}
+  #viewer{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;color:#fff}
+  #viewer .vtop{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;font-weight:600}
+  #viewer .vtop button{font-size:20px;min-width:36px;min-height:36px}
+  #viewer .vtop .vt{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #viewer .vtop .vdel{font-size:13px;background:var(--danger);border-radius:8px;padding:6px 10px;color:#fff}
+  #viewer .vimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+  #viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+  #viewer .varr{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.18);font-size:22px;color:#fff}
+  #viewer .varr.l{left:8px} #viewer .varr.r{right:8px}
+  #viewer .vdots{display:flex;gap:6px;justify-content:center;padding:8px}
+  #viewer .vdots i{width:7px;height:7px;border-radius:50%;background:#555} #viewer .vdots i.on{background:#fff}
+  #viewer .vcap{padding:8px 14px calc(env(safe-area-inset-bottom) + 16px);font-size:14px}
+  #viewer .vcap .muted{font-size:12px;margin-top:4px}
+  #viewer .vedit{color:#8fd19e;font-size:13px;padding:4px 0}
   .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-bottom:4px}
   .tag.pub{background:#1f5f2c;color:#c9f5d2}.tag.ours{background:#6a3a0c;color:#ffd9b0}.tag.priv{background:#5a4f12;color:#fff2a8}
   #toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);z-index:30;background:#0d120e;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;display:none;max-width:90vw;text-align:center}
@@ -209,6 +241,9 @@ const saveMarks = () => LS.set("hm_marks", marks);
 // Private marks live in their own store on this phone and are never uploaded.
 let privateMarks = LS.get("hm_private", {});
 const savePrivate = () => LS.set("hm_private", privateMarks);
+// This group's photo list (pictures themselves are fetched when shown and cached on the phone)
+let photos = LS.get("hm_photos", {});
+const savePhotos = () => LS.set("hm_photos", photos);
 const getMark = id => marks[id] || privateMarks[id];
 // Sign-in session for family sharing (email + 6-digit code).
 let auth = LS.get("hm_auth", null);
@@ -227,14 +262,14 @@ const groupCount = () => Object.keys(groups.list).length;
 const activeGroup = () => groups.list[groups.active] || {label:"Group 1"};
 function snapshotActive(){
   const st = {}; GROUP_FIELDS.forEach(f => st[f] = settings[f]);
-  return {settings:st, marks, dirty:[...dirty], private:privateMarks, auth, ours:LS.get("hm_cache_ours", null)};
+  return {settings:st, marks, dirty:[...dirty], private:privateMarks, auth, photos, ours:LS.get("hm_cache_ours", null)};
 }
 function loadIntoLive(g){
   g = g || {};
   const st = g.settings || {};
   GROUP_FIELDS.forEach(f => settings[f] = st[f] !== undefined ? st[f] : (f === "parcels" ? [] : f === "homeBounds" ? null : ""));
-  marks = g.marks || {}; dirty = new Set(g.dirty || []); privateMarks = g.private || {}; auth = g.auth || null;
-  saveSettings(); saveMarks(); saveDirty(); savePrivate(); saveAuth();
+  marks = g.marks || {}; dirty = new Set(g.dirty || []); privateMarks = g.private || {}; auth = g.auth || null; photos = g.photos || {};
+  saveSettings(); saveMarks(); saveDirty(); savePrivate(); saveAuth(); savePhotos();
   if (g.ours) LS.set("hm_cache_ours", g.ours); else localStorage.removeItem("hm_cache_ours");
 }
 // Swap the live data to another group (or a brand-new empty one when id is new)
@@ -621,6 +656,244 @@ function deleteMark(id){
   dirty.add(id); saveMarks(); saveDirty(); renderMarks(); syncSoon();
 }
 
+/* ================= PHOTOS (shared marks only) =================
+   Each group's photos live in that group's own sync project (private storage + a "photos" list).
+   Photos taken without signal wait on this phone in a queue tagged with their group, and only upload
+   while that group is open. Files are shrunk on the phone, which also removes hidden GPS data. */
+const PHOTO_FULL = 1600, PHOTO_THUMB = 320;
+const IDB = (() => {
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("rocohunt", 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore("queue"); r.result.createObjectStore("cache"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const op = (store, mode, fn) => db().then(d => new Promise((res, rej) => {
+    const tx = d.transaction(store, mode); const q = fn(tx.objectStore(store));
+    tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error);
+  }));
+  return { get:(s,k)=>op(s,"readonly",st=>st.get(k)), put:(s,k,v)=>op(s,"readwrite",st=>st.put(v,k)),
+           del:(s,k)=>op(s,"readwrite",st=>st.delete(k)), all:s=>op(s,"readonly",st=>st.getAll()) };
+})();
+let pendingAll = [];          // queued uploads for every group on this phone (each tagged with .g)
+IDB.all("queue").then(a => { pendingAll = a || []; refreshPhotoViews(); }).catch(() => {});
+const hereUrl = () => normUrl(settings.url);
+const myUid = () => { try { return JSON.parse(decodeURIComponent(escape(atob(auth.access_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))))).sub || ""; } catch(e){ return ""; } };
+const canManage = p => !!auth && (auth.admin === true || (p.created_by && p.created_by === myUid()));
+function photosFor(markId){
+  const here = hereUrl();
+  const done = Object.values(photos).filter(p => p.mark_id === markId).sort((a,b) => a.created - b.created);
+  const wait = pendingAll.filter(q => q.g === here && q.markId === markId).sort((a,b) => a.created - b.created)
+    .map(q => ({id:q.id, mark_id:q.markId, caption:q.caption, by_name:q.by, created:q.created, pending:true, q}));
+  return done.concat(wait.filter(w => !photos[w.id]));
+}
+// Shrink a picked photo: a full copy for viewing and a small thumbnail. Redrawing drops all hidden metadata.
+async function shrinkPhoto(file){
+  let src;
+  try { src = await createImageBitmap(file, {imageOrientation:"from-image"}); }
+  catch(e){ src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("not a photo")); i.src = URL.createObjectURL(file); }); }
+  const W = src.width, H = src.height;
+  const make = (max, q) => { const s = Math.min(1, max / Math.max(W, H)); const c = document.createElement("canvas");
+    c.width = Math.round(W * s); c.height = Math.round(H * s); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return new Promise(r => c.toBlob(b => r(b), "image/jpeg", q)); };
+  const full = await make(PHOTO_FULL, 0.8), thumb = await make(PHOTO_THUMB, 0.72);
+  const s = Math.min(1, PHOTO_FULL / Math.max(W, H));
+  return {full: await full.arrayBuffer(), thumb: await thumb.arrayBuffer(), w: Math.round(W * s), h: Math.round(H * s)};
+}
+const switchedErr = () => Object.assign(new Error("group switched"), {switched:true});
+async function storageReq(path, opts, ms){
+  const ep = groupEpoch;
+  const token = await accessToken(); if (!token) throw new Error("not signed in");
+  if (ep !== groupEpoch) throw switchedErr();
+  const r = await fetchT(sbBase() + "/storage/v1/object/" + path, Object.assign({}, opts, {headers: Object.assign({apikey: settings.key, Authorization: "Bearer " + token}, (opts && opts.headers) || {})}), ms || 60000);
+  if (ep !== groupEpoch) throw switchedErr();
+  return r;
+}
+async function storagePut(path, buf){
+  const r = await storageReq("photos/" + path, {method:"POST", headers:{"Content-Type":"image/jpeg"}, body: new Blob([buf], {type:"image/jpeg"})}, 90000);
+  if (r.ok) return;
+  let t = ""; try { t = JSON.stringify(await r.json()); } catch(e){}
+  if (r.status === 409 || /exists|duplicate/i.test(t)) return;   // already uploaded on an earlier try
+  const err = new Error("upload HTTP " + r.status); err.status = r.status; throw err;
+}
+// Photo picture as a link the page can show: from this phone's cache, the upload queue, or the group's server
+const photoUrls = new Map();
+async function photoSrc(p, full){
+  const here = hereUrl(), key = here + "|" + p.id + (full ? "" : "_t");
+  if (photoUrls.has(key)) return photoUrls.get(key);
+  let buf = p.pending ? (full ? p.q.full : p.q.thumb) : await IDB.get("cache", key).catch(() => null);
+  if (!buf){
+    const r = await storageReq("authenticated/photos/" + p.path + (full ? ".jpg" : "_t.jpg"), {});
+    if (!r.ok) throw new Error("photo HTTP " + r.status);
+    buf = await r.arrayBuffer();
+    IDB.put("cache", key, buf).catch(() => {});
+  }
+  const u = URL.createObjectURL(new Blob([buf], {type:"image/jpeg"}));
+  photoUrls.set(key, u); return u;
+}
+function fillImg(img, p, full){
+  photoSrc(p, full).then(u => { img.src = u; img.classList.remove("ld"); })
+    .catch(() => { img.classList.add("off"); if (full) photoSrc(p, false).then(u => { if (!img.src) img.src = u; }).catch(() => {}); });
+}
+// Queue photos for a saved mark, then try to send them
+async function queuePhotos(markId, list){
+  const here = hereUrl(), by = settings.name || (auth && auth.email ? auth.email.split("@")[0] : "");
+  for (const s of list){
+    const q = {id: s.id, g: here, markId, full: s.full, thumb: s.thumb, w: s.w, h: s.h, caption: (s.caption || "").slice(0, 200), by, created: s.created};
+    await IDB.put("queue", q.id, q); pendingAll.push(q);
+  }
+  refreshPhotoViews(); uploadPhotos();
+}
+let uploadingPhotos = false;
+async function uploadPhotos(){
+  if (uploadingPhotos || !syncOn() || !navigator.onLine || !auth || auth.family !== true) return;
+  uploadingPhotos = true;
+  const ep = groupEpoch, here = hereUrl();
+  try {
+    for (const q of pendingAll.filter(x => x.g === here)){
+      if (ep !== groupEpoch) break;
+      const path = q.markId + "/" + q.id;
+      await storagePut(path + ".jpg", q.full);
+      await storagePut(path + "_t.jpg", q.thumb);
+      const row = {id:q.id, mark_id:q.markId, path, caption:q.caption, by_name:q.by, created:q.created, w:q.w, h:q.h};
+      await sb("photos?on_conflict=id", {method:"POST", headers:{Prefer:"resolution=ignore-duplicates,return=minimal"}, body: JSON.stringify([row])});
+      if (ep !== groupEpoch) break;
+      IDB.put("cache", here + "|" + q.id + "_t", q.thumb).catch(() => {});
+      IDB.put("cache", here + "|" + q.id, q.full).catch(() => {});
+      await IDB.del("queue", q.id);
+      pendingAll = pendingAll.filter(x => x.id !== q.id);
+      photos[q.id] = Object.assign({created_by: myUid()}, row); savePhotos();
+      refreshPhotoViews();
+    }
+  } catch(e){ if (!e.switched) console.warn("photo upload", e); }
+  finally { uploadingPhotos = false; }
+}
+// Pull this group's photo list (small) during sync
+async function pullPhotos(ep){
+  try {
+    const rows = await sb("photos?select=id,mark_id,path,caption,by_name,created_by,created,w,h&limit=20000");
+    if (ep !== groupEpoch) return;
+    photos = {}; (rows || []).forEach(p => photos[p.id] = p); savePhotos(); refreshPhotoViews();
+  } catch(e){ if (e.switched) throw e; console.warn("photos", e); }
+}
+// Keep anything on screen that shows photos up to date
+function refreshPhotoViews(){
+  document.querySelectorAll("[data-photostrip]").forEach(el => renderStrip(el, el.dataset.photostrip));
+  if ($("#pgrid") && editing) renderPhotoGrid();
+  if (viewer && !document.getElementById("viewer")) viewer = null;
+}
+function renderStrip(el, markId){
+  const list = photosFor(markId);
+  if (!list.length){ el.innerHTML = ""; return; }
+  const show = list.slice(0, 3);
+  el.innerHTML = `<div class="pstrip">${show.map((p, i) => `<button class="ph" data-act="photo-view" data-id="${esc(markId)}" data-i="${i}"><img class="ld" alt="">${p.pending ? `<span class="pend">⏳</span>` : ""}${i === 2 && list.length > 3 ? `<span class="more">+${list.length - 3}</span>` : ""}</button>`).join("")}</div>
+    <div class="k">📷 ${list.length} photo${list.length === 1 ? "" : "s"} · tap to view</div>`;
+  el.querySelectorAll("img").forEach((img, i) => fillImg(img, show[i], false));
+}
+// ---- Edit form: photos section ----
+let stagedPhotos = [];   // picked in this Edit session; queued only when Save is tapped
+function photoSectionHtml(m){
+  const label = groupCount() > 1 || !/^Group \d+$/.test(activeGroup().label) ? " · " + esc(activeGroup().label) : "";
+  return `<div id="photoSec" style="display:${m.private ? "none" : "block"}"><h3>📷 Photos<span class="h3x">${label}</span></h3>
+    <div class="pgrid" id="pgrid"></div><div id="pstaged"></div>
+    <div class="pmenu" id="pmenu" style="display:none"><button data-act="photo-cam">📸 Take photo</button><button data-act="photo-lib">🖼️ Choose from phone</button></div>
+    <input type="file" id="pCam" accept="image/*" capture="environment" style="display:none"><input type="file" id="pLib" accept="image/*" multiple style="display:none"></div>
+    <p class="muted" id="photoPrivNote" style="display:${m.private ? "block" : "none"}">📷 Photos can be added to shared marks.</p>`;
+}
+function renderPhotoGrid(){
+  const g = $("#pgrid"); if (!g || !editing) return;
+  const list = photosFor(editing.id);
+  g.innerHTML = list.map((p, i) => `<button class="ph" data-act="photo-view" data-id="${esc(editing.id)}" data-i="${i}"><img class="ld" alt="">
+      ${p.pending ? `<span class="pend">⏳ Waiting for signal</span>` : `<span class="cap">${esc(fmtShort(p.created))} · ${esc(p.by_name || "")}</span>`}</button>`).join("")
+    + `<button class="padd" data-act="photo-add"><b>📷</b>Add photo</button>`;
+  g.querySelectorAll("img").forEach((img, i) => fillImg(img, list[i], false));
+  const st = $("#pstaged");
+  st.innerHTML = stagedPhotos.map(s => `<div class="pstage"><img src="${s.url}" alt=""><input type="text" maxlength="200" placeholder="Caption (optional)" data-stage="${s.id}" value="${esc(s.caption)}"><button class="btn small" data-act="photo-unstage" data-id="${s.id}">✕</button></div>`).join("")
+    + (stagedPhotos.length ? `<p class="muted" style="margin:4px 0 0">New photo${stagedPhotos.length === 1 ? "" : "s"} upload when you tap Save.</p>` : "");
+  st.querySelectorAll("input[data-stage]").forEach(inp => inp.addEventListener("input", () => { const s = stagedPhotos.find(x => x.id === inp.dataset.stage); if (s) s.caption = inp.value; }));
+}
+function fmtShort(ms){ try { return new Date(ms).toLocaleDateString(undefined, {month:"short", day:"numeric"}); } catch(e){ return ""; } }
+function wirePhotoSection(){
+  stagedPhotos.forEach(s => URL.revokeObjectURL(s.url)); stagedPhotos = [];
+  if (!$("#photoSec")) return;
+  renderPhotoGrid();
+  const pick = async e => {
+    const files = [...e.target.files]; e.target.value = ""; $("#pmenu").style.display = "none";
+    for (const f of files.slice(0, 10)){
+      try { const r = await shrinkPhoto(f); stagedPhotos.push(Object.assign(r, {id: uid(), caption: "", created: Date.now(), url: URL.createObjectURL(new Blob([r.thumb], {type:"image/jpeg"}))})); }
+      catch(err){ toast("Couldn't read that photo"); }
+    }
+    renderPhotoGrid();
+  };
+  $("#pCam").addEventListener("change", pick); $("#pLib").addEventListener("change", pick);
+  $("#fPriv").addEventListener("change", e => { $("#photoSec").style.display = e.target.checked ? "none" : "block"; $("#photoPrivNote").style.display = e.target.checked ? "block" : "none"; });
+}
+// ---- Full-screen viewer ----
+let viewer = null;   // {markId, i}
+function openViewer(markId, i){
+  const list = photosFor(markId); if (!list.length) return;
+  viewer = {markId, i: Math.max(0, Math.min(i, list.length - 1)), confirm:false, editCap:false};
+  let v = document.getElementById("viewer");
+  if (!v){ v = document.createElement("div"); v.id = "viewer"; document.body.appendChild(v);
+    let x0 = null;
+    v.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, {passive:true});
+    v.addEventListener("touchend", e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 50 && !(viewer && viewer.editCap)) stepViewer(dx < 0 ? 1 : -1); }, {passive:true});
+  }
+  renderViewer();
+}
+function stepViewer(d){ if (!viewer) return; const n = photosFor(viewer.markId).length; viewer.i = (viewer.i + d + n) % n; viewer.confirm = false; viewer.editCap = false; renderViewer(); }
+function closeViewer(){ viewer = null; const v = document.getElementById("viewer"); if (v) v.remove(); }
+function renderViewer(){
+  const v = document.getElementById("viewer"); if (!v || !viewer) return;
+  const list = photosFor(viewer.markId); if (!list.length) return closeViewer();
+  if (viewer.i >= list.length) viewer.i = list.length - 1;
+  const p = list[viewer.i], m = getMark(viewer.markId) || {}, t = typeInfo(m.type || "other");
+  const mine = p.pending || canManage(p);
+  v.innerHTML = `<div class="vtop"><button data-act="photo-close" aria-label="Close">✕</button><span class="vt">${t.e} ${esc(m.name || t.label)} · ${viewer.i + 1} of ${list.length}</span>
+      ${mine ? `<button data-act="photo-del" class="${viewer.confirm ? "vdel" : ""}">${viewer.confirm ? (p.pending ? "Tap again to remove" : "Tap again to delete") : "🗑️"}</button>` : `<span style="width:36px"></span>`}</div>
+    <div class="vimg"><img alt="">${list.length > 1 ? `<button class="varr l" data-act="photo-prev">‹</button><button class="varr r" data-act="photo-next">›</button>` : ""}</div>
+    ${list.length > 1 ? `<div class="vdots">${list.map((x, i) => `<i class="${i === viewer.i ? "on" : ""}"></i>`).join("")}</div>` : ""}
+    <div class="vcap">${viewer.editCap
+      ? `<input type="text" id="capIn" maxlength="200" value="${esc(p.caption || "")}" placeholder="Caption"><div class="row" style="margin-top:8px"><button class="btn small" data-act="cap-cancel">Cancel</button><button class="btn small primary" data-act="cap-save">Save caption</button></div>`
+      : `${p.caption ? `<div>${esc(p.caption)}</div>` : ""}${!p.pending && canManage(p) ? `<button class="vedit" data-act="cap-edit">✏️ ${p.caption ? "Edit" : "Add"} caption</button>` : ""}`}
+      <div class="muted">${p.pending ? "⏳ Waiting for signal · " : ""}${esc(fmtDate(p.created))}${p.by_name ? " · added by " + esc(p.by_name) : ""}${groupCount() > 1 ? " · " + esc(activeGroup().label) : ""}</div></div>`;
+  fillImg(v.querySelector(".vimg img"), p, true);
+}
+async function deleteViewerPhoto(){
+  const list = photosFor(viewer.markId), p = list[viewer.i]; if (!p) return;
+  if (p.pending){
+    await IDB.del("queue", p.id).catch(() => {}); pendingAll = pendingAll.filter(x => x.id !== p.id);
+    toast("Photo removed"); afterPhotoChange(); return;
+  }
+  if (!navigator.onLine) return toast("Deleting a photo needs signal", 3500);
+  try {
+    const gone = await sb("photos?id=eq." + encodeURIComponent(p.id), {method:"DELETE", headers:{Prefer:"return=representation"}});
+    if (!gone || !gone.length){ toast("Only the person who added it (or the admin) can delete this photo", 4000); viewer.confirm = false; renderViewer(); return; }
+    await storageReq("photos", {method:"DELETE", headers:{"Content-Type":"application/json"}, body: JSON.stringify({prefixes:[p.path + ".jpg", p.path + "_t.jpg"]})}).catch(() => {});
+    delete photos[p.id]; savePhotos();
+    IDB.del("cache", hereUrl() + "|" + p.id).catch(() => {}); IDB.del("cache", hereUrl() + "|" + p.id + "_t").catch(() => {});
+    toast("Photo deleted"); afterPhotoChange();
+  } catch(e){ if (!e.switched) toast("Couldn't delete: " + (e.message || "network error"), 4000); }
+}
+async function saveCaption(){
+  const list = photosFor(viewer.markId), p = list[viewer.i]; if (!p) return;
+  const cap = ($("#capIn").value || "").trim().slice(0, 200);
+  if (!navigator.onLine) return toast("Changing a caption needs signal", 3500);
+  try {
+    const rows = await sb("photos?id=eq." + encodeURIComponent(p.id), {method:"PATCH", headers:{Prefer:"return=representation"}, body: JSON.stringify({caption: cap})});
+    if (!rows || !rows.length) return toast("Only the person who added it (or the admin) can change this caption", 4000);
+    photos[p.id] = Object.assign({}, photos[p.id], {caption: cap}); savePhotos();
+    viewer.editCap = false; renderViewer(); refreshPhotoViews();
+  } catch(e){ if (!e.switched) toast("Couldn't save: " + (e.message || "network error"), 4000); }
+}
+function afterPhotoChange(){
+  viewer.confirm = false;
+  if (!photosFor(viewer.markId).length) closeViewer(); else renderViewer();
+  refreshPhotoViews();
+}
+document.addEventListener("keydown", e => { if (!viewer || viewer.editCap) return; if (e.key === "ArrowRight") stepViewer(1); else if (e.key === "ArrowLeft") stepViewer(-1); else if (e.key === "Escape") closeViewer(); });
+window.addEventListener("online", () => uploadPhotos());
+
 let popup = null;
 function setSelection(feature){ const s = map.getSource("sel"); if (s) s.setData(feature ? {type:"FeatureCollection", features:[feature]} : EMPTY); }
 // The parcel highlight lives only as long as its pop-up: closing the pop-up clears it.
@@ -640,8 +913,9 @@ function showMarkPopup(id, lngLat){
   const coordTxt = m.kind==="point" ? `<div class="k">${m.coords[1].toFixed(5)}, ${m.coords[0].toFixed(5)}</div>` : "";
   openPopup(lngLat, `<div class="pop"><h4>${t.e} ${esc(m.name || t.label)}</h4>
     ${m.private ? `<div class="k">🔒 Private — only on this phone</div>` : ""}<div class="k">${esc(t.label)}${m.draft && ROAD_TYPES.includes(m.type) ? " · ✏️ Draft" : ""}${m.by && !m.private ? " · added by "+esc(m.by) : ""}${m.created ? " · "+fmtDate(m.created) : ""}</div>
-    ${m.notes ? `<div class="note">${esc(m.notes)}</div>` : ""}${extra}${coordTxt}
+    ${m.notes ? `<div class="note">${esc(m.notes)}</div>` : ""}${m.private ? "" : `<div data-photostrip="${esc(id)}"></div>`}${extra}${coordTxt}
     <div class="row" style="margin-top:10px"><button class="btn small" data-act="edit" data-id="${esc(id)}">Edit</button></div></div>`);
+  refreshPhotoViews();
 }
 
 /* ---------- map clicks ---------- */
@@ -791,6 +1065,7 @@ function openMarkForm(m){
     <label>Name</label><input type="text" id="fName" maxlength="80" placeholder="e.g. Ridge ladder stand" value="${esc(m.name||"")}">
     <label>Notes</label><textarea id="fNotes" placeholder="Wind, card checks, sightings…">${esc(m.notes||"")}</textarea>
     <div class="toggle" style="border:0;margin-top:6px"><span>🔒 Private <span class="muted">— stays on this phone, never shared</span></span><input type="checkbox" id="fPriv" ${m.private?"checked":""}></div>
+    ${photoSectionHtml(m)}
     ${m.kind==="line" ? `<div id="roadStatus" style="display:${ROAD_TYPES.includes(m.type) ? "block" : "none"}"><label>Road status</label>
       <div class="seg" id="draftSeg"><button data-draft="1" class="${m.draft ? "sel" : ""}">✏️ Draft</button><button data-draft="0" class="${m.draft ? "" : "sel"}">✅ Finished</button></div>
       <p class="muted" style="margin:6px 0 0">Drafts show dashed until finished.</p></div>` : ""}
@@ -809,6 +1084,7 @@ function openMarkForm(m){
     editing.draft = b.dataset.draft === "1";
     document.querySelectorAll("#draftSeg button").forEach(x => x.classList.toggle("sel", x === b));
   });
+  wirePhotoSection();
 }
 function readMarkForm(){
   editing.name = $("#fName").value.trim();
@@ -820,8 +1096,11 @@ function saveMarkForm(){
   if (!editing) return;
   readMarkForm();
   if (!editing.created) editing.created = Date.now();
-  const priv = editing.private;
-  upsertMark(editing); editing = null; closeSheet(); toast(priv ? "Saved privately on this phone" : "Saved");
+  const priv = editing.private, markId = editing.id, staged = stagedPhotos; stagedPhotos = [];
+  upsertMark(editing); editing = null; closeSheet();
+  if (staged.length && !priv){ queuePhotos(markId, staged); toast("Saved · " + staged.length + " photo" + (staged.length === 1 ? "" : "s") + (syncOn() && navigator.onLine ? " uploading" : " will upload when there's signal"), 3500); }
+  else toast(priv ? "Saved privately on this phone" + (staged.length ? " (photos are for shared marks)" : "") : "Saved");
+  staged.forEach(x => URL.revokeObjectURL(x.url));
 }
 
 function openMarksList(filter){
@@ -833,7 +1112,8 @@ function openMarksList(filter){
     <select id="mFilter"><option value="">All marks</option><option value="@shared" ${filter==="@shared"?"selected":""}>👪 Shared only</option><option value="@private" ${filter==="@private"?"selected":""}>🔒 My private only (${nPriv})</option>${usedTypes.map(t=>`<option value="${t}" ${t===filter?"selected":""}>${typeInfo(t).e} ${typeInfo(t).label}</option>`).join("")}</select>
     <div style="margin-top:8px">${items.length ? items.map(m => {
       const t = typeInfo(m.type);
-      const sub = [m.private ? "🔒 Private" : "", t.label, m.kind==="line" ? fmtDist(pathLen(m.coords)) : (myPos ? fmtDist(haversine(myPos, m.coords))+" away" : ""), m.private ? "" : m.by].filter(Boolean).join(" · ");
+      const np = m.private ? 0 : photosFor(m.id).length;
+      const sub = [m.private ? "🔒 Private" : "", t.label, np ? "📷 " + np : "", m.kind==="line" ? fmtDist(pathLen(m.coords)) : (myPos ? fmtDist(haversine(myPos, m.coords))+" away" : ""), m.private ? "" : m.by].filter(Boolean).join(" · ");
       return `<div class="list-item" data-act="goto" data-id="${esc(m.id)}"><div class="e">${t.e}</div><div class="t"><div>${esc(m.name || t.label)}</div><div>${esc(sub)}</div></div><div>›</div></div>`;
     }).join("") : `<p class="muted">No marks yet. Use 📍 Pin or 〰️ Line to add stands, cameras, trails and roads.</p>`}</div>
     <h3>Backup &amp; trade files</h3>
@@ -993,7 +1273,7 @@ async function authPost(path, body, token){
 }
 function storeSession(j){
   auth = {access_token:j.access_token, refresh_token:j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000,
-          email: (j.user && j.user.email) || (auth && auth.email) || settings.email || "", family: auth ? auth.family : undefined};
+          email: (j.user && j.user.email) || (auth && auth.email) || settings.email || "", family: auth ? auth.family : undefined, admin: auth ? auth.admin : undefined};
   saveAuth();
 }
 let refreshing = null;
@@ -1079,6 +1359,11 @@ async function syncNow(manual){
       if (rows.length) await sb("marks?on_conflict=id", {method:"POST", headers:{Prefer:"resolution=merge-duplicates,return=minimal"}, body:JSON.stringify(rows)});
       ids.forEach(id => dirty.delete(id)); saveDirty();
     }
+    if (auth.admin === undefined){
+      const a = await sb("rpc/is_admin", {method:"POST", body:"{}"}).catch(e => { if (e.switched) throw e; return undefined; });
+      if (ep !== groupEpoch) return;
+      if (auth && a !== undefined){ auth.admin = a === true; saveAuth(); }
+    }
     const remote = await sb("marks?select=id,data,updated&limit=5000");
     if (ep !== groupEpoch) return;
     let changed = false, needPush = false;
@@ -1095,7 +1380,10 @@ async function syncNow(manual){
     Object.keys(marks).forEach(id => { if (!seen.has(id) && !dirty.has(id) && !otherGroup(marks[id])){ dirty.add(id); needPush = true; } });
     if (changed){ saveMarks(); renderMarks(); }
     if (needPush){ saveDirty(); syncSoon(); }
+    await pullPhotos(ep);
+    if (ep !== groupEpoch) return;
     lastSync = Date.now(); syncError = "";
+    setTimeout(uploadPhotos, 0);
     if (manual) toast("Synced ✔");
   } catch(e){
     if (e.switched || ep !== groupEpoch) return;
@@ -1315,7 +1603,19 @@ document.addEventListener("click", async e => {
       endTrack(); toast("Track discarded"); break;
     case "track-center": if (myPos) map.easeTo({center:myPos, zoom:Math.max(map.getZoom(), 16)}); else toast("Waiting for GPS…"); break;
     case "mark-save": saveMarkForm(); break;
-    case "sheet-cancel": editing = null; closeSheet(); break;
+    case "sheet-cancel": editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
+    case "photo-view": openViewer(id, +el.dataset.i || 0); break;
+    case "photo-add": { const mnu = $("#pmenu"); if (mnu) mnu.style.display = mnu.style.display === "none" ? "block" : "none"; break; }
+    case "photo-cam": $("#pCam").click(); break;
+    case "photo-lib": $("#pLib").click(); break;
+    case "photo-unstage": { const s0 = stagedPhotos.find(x => x.id === id); if (s0) URL.revokeObjectURL(s0.url); stagedPhotos = stagedPhotos.filter(x => x.id !== id); renderPhotoGrid(); break; }
+    case "photo-close": closeViewer(); break;
+    case "photo-prev": stepViewer(-1); break;
+    case "photo-next": stepViewer(1); break;
+    case "photo-del": if (!viewer) break; if (!viewer.confirm){ viewer.confirm = true; renderViewer(); break; } await deleteViewerPhoto(); break;
+    case "cap-edit": if (viewer){ viewer.editCap = true; viewer.confirm = false; renderViewer(); const ci = $("#capIn"); if (ci) ci.focus(); } break;
+    case "cap-cancel": if (viewer){ viewer.editCap = false; renderViewer(); } break;
+    case "cap-save": if (viewer) await saveCaption(); break;
     case "edit": if (popup) popup.remove(); openMarkForm(JSON.parse(JSON.stringify(getMark(id)))); break;
     case "del":
       if (el.dataset.confirm !== "1"){ el.dataset.confirm = "1"; el.textContent = "Tap again to delete"; break; }
