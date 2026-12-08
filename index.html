@@ -98,6 +98,8 @@
   #map.zt-small .pin{width:18px;height:18px;font-size:11px;line-height:15px;border-width:1.5px}
   #map.zt-dot .pin{width:10px;height:10px;font-size:0;line-height:0;border-width:1.5px;background:#ff8a1f}
   #map.zt-small .pin.priv::after,#map.zt-dot .pin.priv::after{display:none}
+  .pin.pulse{animation:pinPulse .7s ease-out 3;z-index:3}
+  @keyframes pinPulse{0%{box-shadow:0 0 0 0 rgba(255,138,31,.95),0 1px 4px rgba(0,0,0,.6)}100%{box-shadow:0 0 0 22px rgba(255,138,31,0),0 1px 4px rgba(0,0,0,.6)}}
   .maplibregl-popup-content{background:var(--panel);color:var(--text);border-radius:12px;padding:12px 14px;max-width:270px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
   .maplibregl-popup-tip{border-top-color:var(--panel)!important;border-bottom-color:var(--panel)!important}
   .maplibregl-popup-close-button{color:var(--muted);font-size:20px;padding:2px 8px}
@@ -372,6 +374,7 @@ map.on("load", () => {
   map.addSource("lines", {type:"geojson", data:EMPTY});
   map.addSource("draft", {type:"geojson", data:EMPTY});
   map.addSource("sel", {type:"geojson", data:EMPTY});
+  map.addSource("pulse", {type:"geojson", data:EMPTY});
 
   map.addLayer({id:"wma-fill", type:"fill", source:"wma", paint:{"fill-color":"#000","fill-opacity":0.01}});
   map.addLayer({id:"wma-casing", type:"line", source:"wma", paint:{"line-color":"#00262e","line-opacity":0.6,"line-width":["interpolate",["linear"],["zoom"],10,3.5,16,6.5]}});
@@ -389,6 +392,7 @@ map.on("load", () => {
   LINE_TYPES.forEach(t => colorExpr.push(t.id, t.color));
   colorExpr.push("#ffffff");
   const dashIds = LINE_TYPES.filter(t=>t.dash).map(t=>t.id);
+  map.addLayer({id:"pulse-line", type:"line", source:"pulse", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#ff8a1f","line-blur":4,"line-opacity":0,"line-width":["interpolate",["linear"],["zoom"],12,12,16,22]}});
   map.addLayer({id:"lines-casing", type:"line", source:"lines", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#000","line-opacity":0.55,"line-width":["interpolate",["linear"],["zoom"],12,3.5,16,7]}});
   map.addLayer({id:"lines-solid", type:"line", source:"lines", filter:["all", ["!", ["in", ["get","type"], ["literal", dashIds]]], ["!=", ["get","draft"], true]], layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":colorExpr,"line-width":["interpolate",["linear"],["zoom"],12,2,16,4]}});
   map.addLayer({id:"lines-dash", type:"line", source:"lines", filter:["any", ["in", ["get","type"], ["literal", dashIds]], ["==", ["get","draft"], true]], layout:{"line-join":"round"}, paint:{"line-opacity":["case", ["==", ["get","draft"], true], 0.8, 1], "line-color":colorExpr,"line-width":["interpolate",["linear"],["zoom"],12,2,16,4],"line-dasharray":[2,1.2]}});
@@ -569,7 +573,7 @@ function renderMarks(){
   liveMarks().forEach(m => {
     if (m.kind === "point"){
       const el = document.createElement("div");
-      el.className = "pin" + (m.private ? " priv" : ""); el.textContent = typeInfo(m.type).e; el.title = m.name || typeInfo(m.type).label;
+      el.className = "pin" + (m.private ? " priv" : ""); el.dataset.id = m.id; el.textContent = typeInfo(m.type).e; el.title = m.name || typeInfo(m.type).label;
       el.addEventListener("click", ev => { ev.stopPropagation(); if (mode) return; showMarkPopup(m.id, m.coords); });
       domMarkers.push(new maplibregl.Marker({element:el}).setLngLat(m.coords).addTo(map));
     } else if (m.kind === "line" && m.coords && m.coords.length > 1 && roadShown(m)){
@@ -842,9 +846,25 @@ function openMarksList(filter){
   $("#importFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) importFile(f); });
 }
 function gotoMark(id){
-  const m = getMark(id); if (!m) return; closeSheet();
-  if (m.kind === "point"){ map.flyTo({center:m.coords, zoom:Math.max(map.getZoom(), 17)}); setTimeout(()=>showMarkPopup(id, m.coords), 900); }
-  else { const b = new maplibregl.LngLatBounds(m.coords[0], m.coords[0]); m.coords.forEach(c=>b.extend(c)); map.fitBounds(b, {padding:80, maxZoom:17}); setTimeout(()=>showMarkPopup(id, m.coords[Math.floor(m.coords.length/2)]), 900); }
+  const m = getMark(id); if (!m) return; closeSheet(); if (popup) popup.remove();
+  map.once("moveend", () => pulseMark(m));   // zoom only: tap the mark for its details
+  if (m.kind === "point") map.flyTo({center:m.coords, zoom:Math.max(map.getZoom(), 17)});
+  else { const b = new maplibregl.LngLatBounds(m.coords[0], m.coords[0]); m.coords.forEach(c=>b.extend(c)); map.fitBounds(b, {padding:80, maxZoom:17}); }
+}
+// Briefly flash a mark so it's easy to spot after zooming to it
+function pulseMark(m){
+  if (m.kind === "point"){
+    const el = [...document.querySelectorAll(".pin")].find(p => p.dataset.id === m.id); if (!el) return;
+    el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
+    setTimeout(() => el.classList.remove("pulse"), 2300);
+  } else if (m.coords && map.getSource("pulse")){
+    map.getSource("pulse").setData({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:m.coords}});
+    clearInterval(pulseMark._t); let k = 0;
+    pulseMark._t = setInterval(() => {
+      k++; map.setPaintProperty("pulse-line", "line-opacity", k % 2 ? 0.85 : 0.15);
+      if (k >= 6){ clearInterval(pulseMark._t); map.setPaintProperty("pulse-line", "line-opacity", 0); map.getSource("pulse").setData(EMPTY); }
+    }, 380);
+  }
 }
 
 const roadCount = t => liveMarks().filter(m => m.kind === "line" && m.type === t).length;
