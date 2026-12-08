@@ -66,6 +66,10 @@
   #crosshair:after{top:21px;left:0;height:2px;width:44px}
   .sheet-wrap{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
   .sheet{width:100%;max-width:560px;max-height:86vh;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid var(--line)}
+  .sheet.tall{height:calc(100% - env(safe-area-inset-top) - 10px);max-height:none}
+  .actbar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--panel);margin:14px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);border-top:1px solid var(--line);z-index:2}
+  .pstatus{scroll-margin-bottom:96px;margin-top:8px;padding:9px 12px;border-radius:10px;background:#3a2c18;border:1px solid #ff8a1f;font-size:14px;font-weight:600}
+  .pstatus.err{background:#3a1a18;border-color:#d9534f}
   .sheet h2{margin:0 0 12px;font-size:18px}
   .sheet h3{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
   label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
@@ -136,7 +140,7 @@
   .pmenu{background:#151c17;border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
   .pmenu button{display:block;width:100%;text-align:left;padding:12px;border-bottom:1px solid var(--line);font-weight:600}
   .pmenu button:last-child{border:0}
-  .pstage{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .pstage{display:flex;gap:8px;align-items:center;margin-top:8px;scroll-margin-bottom:96px}
   .pstage img{width:52px;height:52px;object-fit:cover;border-radius:8px;flex:0 0 auto}
   .pstage input{flex:1;min-width:0}
   #viewer{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;color:#fff}
@@ -781,10 +785,10 @@ function loadHeic(){
     document.head.appendChild(sc);
   }));
 }
-async function shrinkPhoto(file){
+async function shrinkPhoto(file, status){
   let src = await decodeImage(file);
   if (!src && await isHeic(file)){
-    toast("Converting iPhone photo…", 6000);
+    if (status) status("⏳ Converting iPhone photo… a few seconds");
     let jpg;
     try { const conv = await loadHeic(); jpg = await conv({blob: file, toType: "image/jpeg", quality: 0.92}); if (Array.isArray(jpg)) jpg = jpg[0]; }
     catch(e){ throw new Error(navigator.onLine ? "heic" : "heic-offline"); }
@@ -894,7 +898,7 @@ let stagedPhotos = [];   // picked in this Edit session; queued only when Save i
 function photoSectionHtml(m){
   const label = groupCount() > 1 || !/^Group \d+$/.test(activeGroup().label) ? " · " + esc(activeGroup().label) : "";
   return `<div id="photoSec" style="display:${m.private ? "none" : "block"}"><h3>📷 Photos<span class="h3x">${label}</span></h3>
-    <div class="pgrid" id="pgrid"></div><div id="pstaged"></div>
+    <div class="pgrid" id="pgrid"></div><div class="pstatus" id="pstatus" style="display:none"></div><div id="pstaged"></div>
     <div class="pmenu" id="pmenu" style="display:none"><button data-act="photo-cam">📸 Take photo</button><button data-act="photo-lib">🖼️ Choose from phone</button></div>
     <input type="file" id="pCam" accept="image/*" capture="environment" style="display:none"><input type="file" id="pLib" accept="image/*" multiple style="display:none"></div>
     <p class="muted" id="photoPrivNote" style="display:${m.private ? "block" : "none"}">📷 Photos can be added to shared marks.</p>`;
@@ -922,10 +926,14 @@ function wirePhotoSection(){
   renderPhotoGrid(); renderStaged();
   const pick = async e => {
     const files = [...e.target.files]; e.target.value = ""; $("#pmenu").style.display = "none";
+    const status = (msg, err) => { const el = $("#pstatus"); if (!el) return; el.textContent = msg || ""; el.style.display = msg ? "block" : "none"; el.classList.toggle("err", !!err); if (msg) el.scrollIntoView({block:"nearest", behavior:"smooth"}); };
+    let failed = "";
     for (const f of files.slice(0, 10)){
-      try { const r = await shrinkPhoto(f); stagedPhotos.push(Object.assign(r, {id: uid(), caption: "", created: Date.now(), url: URL.createObjectURL(new Blob([r.thumb], {type:"image/jpeg"}))})); }
-      catch(err){ toast(err.message === "heic-offline" ? "iPhone (HEIC) photos need signal the first time — try again with signal" : err.message === "heic" ? "Couldn't convert that iPhone photo" : "Couldn't read that photo", 4500); }
+      status(files.length > 1 ? `⏳ Adding photo ${files.indexOf(f) + 1} of ${Math.min(files.length, 10)}…` : "⏳ Adding photo…");
+      try { const r = await shrinkPhoto(f, status); stagedPhotos.push(Object.assign(r, {id: uid(), caption: "", created: Date.now(), url: URL.createObjectURL(new Blob([r.thumb], {type:"image/jpeg"}))})); }
+      catch(err){ failed = err.message === "heic-offline" ? "iPhone (HEIC) photos need signal the first time — try again with signal." : err.message === "heic" ? "Couldn't convert that iPhone photo." : "Couldn't read that photo."; }
     }
+    status(failed, true);
     renderStaged(); saveDraft();
   };
   $("#pCam").addEventListener("change", pick); $("#pLib").addEventListener("change", pick);
@@ -1222,7 +1230,7 @@ function endTrack(){
 document.addEventListener("visibilitychange", () => { if (track && document.visibilityState === "visible") keepAwake(); });
 
 /* ================= SHEETS ================= */
-function openSheet(html){ $("#sheet").innerHTML = html; $("#sheetWrap").style.display = "flex"; }
+function openSheet(html, opts){ const sh = $("#sheet"); sh.className = "sheet" + (opts && opts.tall ? " tall" : ""); sh.innerHTML = html; $("#sheetWrap").style.display = "flex"; sh.scrollTop = 0; }
 function closeSheet(){ $("#sheetWrap").style.display = "none"; $("#sheet").innerHTML = ""; }
 $("#sheetWrap").addEventListener("click", e => { if (e.target.id === "sheetWrap"){ if (editing){ clearDraft(); editing = null; } closeSheet(); } });
 
@@ -1244,8 +1252,8 @@ function openMarkForm(m){
       <p class="muted" style="margin:6px 0 0">Drafts show dashed until finished.</p></div>` : ""}
     ${m.kind==="line" && !isNew ? `<div class="row"><button class="btn" data-act="extend">➕ Extend line</button></div>` : ""}
     ${m.kind==="line" ? `<div class="muted" style="margin-top:8px">Length: ${fmtDist(pathLen(m.coords))}</div>` : `<div class="muted" style="margin-top:8px">${m.coords[1].toFixed(5)}, ${m.coords[0].toFixed(5)}</div>`}
-    <div class="row"><button class="btn" data-act="sheet-cancel">Cancel</button><button class="btn primary" data-act="mark-save">Save</button></div>
-    ${!isNew ? `<div class="row"><button class="btn danger" data-act="del" data-id="${esc(m.id)}">Delete</button></div>` : ""}`);
+    ${!isNew ? `<div class="row"><button class="btn danger" data-act="del" data-id="${esc(m.id)}">Delete</button></div>` : ""}
+    <div class="row actbar"><button class="btn" data-act="sheet-cancel">Cancel</button><button class="btn primary" data-act="mark-save">Save</button></div>`, {tall:true});
   $("#typegrid").addEventListener("click", e => {
     const b = e.target.closest("button[data-type]"); if (!b) return;
     editing.type = b.dataset.type;
