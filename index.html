@@ -107,6 +107,8 @@
   #map.zt-small .pin{width:18px;height:18px;font-size:11px;line-height:15px;border-width:1.5px}
   #map.zt-dot .pin{width:10px;height:10px;font-size:0;line-height:0;border-width:1.5px}
   .pin svg{width:64%;height:64%;display:block}
+  .pin .leader{position:absolute;left:50%;top:50%;height:2px;margin-top:-1px;background:rgba(255,255,255,.9);box-shadow:0 0 2px rgba(0,0,0,.8);transform-origin:0 50%;z-index:-1;pointer-events:none}
+  .pin .truedot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;border:1.5px solid #000;z-index:-1;pointer-events:none}
   #map.zt-small .pin svg{width:70%;height:70%}
   #map.zt-dot .pin svg{display:none}
   .ti,.tl{display:inline-grid;place-items:center;border-radius:50%;border:2px solid #fff;box-sizing:border-box;vertical-align:middle;flex:0 0 auto;box-shadow:0 1px 2px rgba(0,0,0,.4)}
@@ -231,7 +233,7 @@ const POINT_TYPES = [
   {id:"parking", e:"🚙", label:"Parking", color:"#55606e"},
   {id:"gate", e:"🚧", label:"Gate", color:"#55606e"},
   {id:"harvest", e:"⭐", label:"Harvest", color:"#d9a400"},
-  {id:"other", e:"📍", label:"Other", color:"#7a4fb5"},
+  {id:"other", e:"📍", label:"Other", color:"#8a7b5c"},
   // retired types: still shown if an old mark uses them, but no longer offered
   {id:"blind", e:"⛺", label:"Blind", color:"#b5652b", icon:"stand", retired:true},
   {id:"bedding", e:"🛏️", label:"Bedding", color:"#8a3b2a", icon:"other", retired:true}
@@ -679,19 +681,29 @@ function renderMarks(){
 function spreadPins(){
   const near = map.getZoom() >= 15;
   const pts = domMarkers.map(mk => ({mk, p: map.project(mk.getLngLat())}));
-  pts.forEach(o => o.mk.setOffset([0, 0]));
+  pts.forEach(o => { o.mk.setOffset([0, 0]); setLeader(o.mk.getElement(), 0, 0); });
   if (!near) return;
   const used = new Set();
   pts.forEach((a, i) => {
     if (used.has(i)) return;
-    const grp = [i]; pts.forEach((b, j) => { if (j !== i && !used.has(j) && Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) < 26) grp.push(j); });
+    const grp = [i]; pts.forEach((b, j) => { if (j !== i && !used.has(j) && Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) < 20) grp.push(j); });
     if (grp.length < 2) return;
     grp.forEach(k => used.add(k));
     const cx = grp.reduce((s, k) => s + pts[k].p.x, 0) / grp.length, cy = grp.reduce((s, k) => s + pts[k].p.y, 0) / grp.length;
-    const r = 15 + 3 * grp.length;
+    const r = 30 + 4 * grp.length;   // far enough apart that the leader lines read clearly
     grp.forEach((k, n) => { const ang = -Math.PI / 2 + 2 * Math.PI * n / grp.length;
-      pts[k].mk.setOffset([cx + r * Math.cos(ang) - pts[k].p.x, cy + r * Math.sin(ang) - pts[k].p.y]); });
+      const dx = cx + r * Math.cos(ang) - pts[k].p.x, dy = cy + r * Math.sin(ang) - pts[k].p.y;
+      pts[k].mk.setOffset([dx, dy]); setLeader(pts[k].mk.getElement(), dx, dy); });
   });
+}
+// A thin line from a moved pin back to a small dot on its exact spot
+function setLeader(el, dx, dy){
+  let ln = el.querySelector(".leader"), dot = el.querySelector(".truedot");
+  if (!dx && !dy){ if (ln) ln.remove(); if (dot) dot.remove(); return; }
+  if (!ln){ ln = document.createElement("span"); ln.className = "leader"; el.appendChild(ln); dot = document.createElement("span"); dot.className = "truedot"; el.appendChild(dot); }
+  const len = Math.hypot(dx, dy), r = (el.offsetWidth || 34) / 2;   // start at the badge's edge
+  ln.style.width = Math.max(0, len - r) + "px"; ln.style.transform = `rotate(${Math.atan2(-dy, -dx)}rad) translateX(${r}px)`;
+  dot.style.transform = `translate(${-dx}px, ${-dy}px)`;
 }
 map.on("zoomend", spreadPins); map.on("rotateend", spreadPins); map.on("pitchend", spreadPins);
 // Pin size tier by zoom: full ≥16, medium 15–16, small 13.5–15, dot below 13.5
@@ -899,7 +911,6 @@ function photoSectionHtml(m){
   const label = groupCount() > 1 || !/^Group \d+$/.test(activeGroup().label) ? " · " + esc(activeGroup().label) : "";
   return `<div id="photoSec" style="display:${m.private ? "none" : "block"}"><h3>📷 Photos<span class="h3x">${label}</span></h3>
     <div class="pgrid" id="pgrid"></div><div class="pstatus" id="pstatus" style="display:none"></div><div id="pstaged"></div>
-    <div class="pmenu" id="pmenu" style="display:none"><button data-act="photo-cam">📸 Take photo</button><button data-act="photo-lib">🖼️ Choose from phone</button></div>
     <input type="file" id="pCam" accept="image/*" capture="environment" style="display:none"><input type="file" id="pLib" accept="image/*" multiple style="display:none"></div>
     <p class="muted" id="photoPrivNote" style="display:${m.private ? "block" : "none"}">📷 Photos can be added to shared marks.</p>`;
 }
@@ -908,7 +919,7 @@ function renderPhotoGrid(){
   const list = photosFor(editing.id);
   g.innerHTML = list.map((p, i) => `<button class="ph" data-act="photo-view" data-id="${esc(editing.id)}" data-i="${i}"><img class="ld" alt="">
       ${p.pending ? `<span class="pend">⏳ Waiting for signal</span>` : `<span class="cap">${esc(fmtShort(p.created))} · ${esc(p.by_name || "")}</span>`}</button>`).join("")
-    + `<button class="padd" data-act="photo-add"><b>📷</b>Add photo</button>`;
+    + `<button class="padd" data-act="photo-cam"><b>📸</b>Take photo</button><button class="padd" data-act="photo-lib"><b>🖼️</b>From phone</button>`;
   g.querySelectorAll("img").forEach((img, i) => fillImg(img, list[i], false));
 }
 // New photos picked in this Edit session, each with a caption box. Redrawn only when one is added or removed,
@@ -925,7 +936,7 @@ function wirePhotoSection(){
   if (!$("#photoSec")) return;
   renderPhotoGrid(); renderStaged();
   const pick = async e => {
-    const files = [...e.target.files]; e.target.value = ""; $("#pmenu").style.display = "none";
+    const files = [...e.target.files]; e.target.value = "";
     const status = (msg, err) => { const el = $("#pstatus"); if (!el) return; el.textContent = msg || ""; el.style.display = msg ? "block" : "none"; el.classList.toggle("err", !!err); if (msg) el.scrollIntoView({block:"nearest", behavior:"smooth"}); };
     let failed = "";
     for (const f of files.slice(0, 10)){
@@ -1848,7 +1859,6 @@ document.addEventListener("click", async e => {
     case "lg-none": settings.layerOff = {}; MARK_GROUPS.forEach(g => settings.layerOff[g.id] = true); saveSettings(); refreshLayerGroups(); break;
     case "sheet-cancel": if (editing) clearDraft(); editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
     case "photo-view": openViewer(id, +el.dataset.i || 0); break;
-    case "photo-add": { const mnu = $("#pmenu"); if (mnu) mnu.style.display = mnu.style.display === "none" ? "block" : "none"; break; }
     case "photo-cam": saveDraft(); $("#pCam").click(); break;
     case "photo-lib": saveDraft(); $("#pLib").click(); break;
     case "photo-unstage": { const s0 = stagedPhotos.find(x => x.id === id); if (s0) URL.revokeObjectURL(s0.url); stagedPhotos = stagedPhotos.filter(x => x.id !== id); renderStaged(); saveDraft(); break; }
