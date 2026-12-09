@@ -25,7 +25,11 @@
   .btn.small{padding:6px 10px;font-size:13px}
   #topbar{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
   #topbar>*{pointer-events:auto}
-  .chip{background:rgba(24,32,26,.88);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;backdrop-filter:blur(6px)}
+  .chip{background:rgba(18,24,20,.78);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;font-size:13px;backdrop-filter:blur(8px)}
+  #title{display:flex;align-items:center;gap:6px} #title .ti{border-width:1.5px;box-shadow:none}
+  #syncChip{display:flex;align-items:center;gap:6px} .sdot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:#8d978a} .sdot.ok{background:#4cd964;box-shadow:0 0 0 3px rgba(76,217,100,.22)} .sdot.warn{background:#ffb02e} .sdot.bad{background:#ff5a4f} .sdot.busy{background:#8fc9ff;animation:sblink 1s infinite alternate} @keyframes sblink{to{opacity:.35}}
+  #setupBtn{display:grid;place-items:center;padding:5px 7px} svg.ui{width:22px;height:22px;display:block}
+  #setupBtn svg.ui{width:19px;height:19px}
   #title{font-weight:700}
   #syncChip{margin-left:auto}
   #title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
@@ -43,19 +47,25 @@
   .wxRow{display:grid;grid-template-columns:4.2em 1fr 3em 3em;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
   .wxRow span:nth-child(3),.wxRow span:nth-child(4){text-align:right}
   #hint{position:absolute;top:calc(env(safe-area-inset-top) + 52px);left:50%;transform:translateX(-50%);z-index:5;display:none;white-space:nowrap}
-  #toolbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(94vw,460px);z-index:6;display:flex;justify-content:space-around;background:rgba(24,32,26,.94);border:1px solid var(--line);border-radius:20px;padding:6px 4px;box-shadow:0 4px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
+  #toolbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(94vw,460px);z-index:6;display:flex;justify-content:space-around;background:rgba(18,24,20,.86);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:6px 4px;box-shadow:0 4px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
   #toolbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:5px 6px;min-width:56px;border-radius:14px}
-  #toolbar button span.i{font-size:21px;line-height:1}
+  #toolbar button span.i{line-height:1;display:block} #toolbar svg.ui{width:23px;height:23px}
   #toolbar button.on{color:var(--accent);background:rgba(255,138,31,.12)}
   #toolbar button.rec{color:#ff5a4f}
   .float{position:absolute;z-index:6;bottom:calc(env(safe-area-inset-bottom) + 84px)}
-  #layersBtn{left:12px;display:flex;align-items:center;gap:8px;background:#f4f4ef;color:#1d231f;border-radius:14px;padding:8px 14px 8px 10px;font-weight:700;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  #layersBtn{left:12px;display:flex;align-items:center;gap:8px;background:rgba(18,24,20,.78);border:1px solid rgba(255,255,255,.14);color:var(--text);border-radius:14px;padding:8px 14px 8px 10px;font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
   #layersBtn svg{width:22px;height:22px}
   #rightBtns{right:12px;display:flex;flex-direction:column;gap:8px}
-  .fbtn{width:48px;height:48px;border-radius:50%;background:#f4f4ef;color:#1d231f;font-weight:800;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
-  .fbtn.on{background:var(--accent);color:#1b1205}
-  .fbtn svg{width:24px;height:24px}
+  .fbtn{width:48px;height:48px;border-radius:50%;background:rgba(18,24,20,.78);border:1px solid rgba(255,255,255,.14);color:var(--text);font-weight:700;font-size:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(8px);line-height:1}
+  .fbtn.on{color:var(--accent);border-color:rgba(255,138,31,.6);background:rgba(40,28,16,.85)}
+  .fbtn svg{width:22px;height:22px}
+  .fbtn.lab svg{width:19px;height:19px}
+  .swatch{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
   body.moding .float{display:none!important}
+  input[type=checkbox]{accent-color:var(--accent)}
+  .maplibregl-ctrl-scale{background:rgba(18,24,20,.7)!important;color:#ddd!important;border-color:#ddd!important}
+  .maplibregl-ctrl-group{background:rgba(18,24,20,.78)!important;border:1px solid rgba(255,255,255,.14);box-shadow:0 2px 8px rgba(0,0,0,.35)!important;backdrop-filter:blur(8px)} .maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1) brightness(1.4)} .maplibregl-ctrl-group button+button{border-top-color:rgba(255,255,255,.12)}
+  .maplibregl-ctrl-attrib.maplibregl-compact{background:rgba(18,24,20,.78)!important;color:#ddd} .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button{filter:invert(1)} .maplibregl-ctrl-attrib.maplibregl-compact-show a{color:#ddd}
   .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate){display:none}
   #actionbar{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:7;display:none;background:rgba(24,32,26,.96);border:1px solid var(--line);border-radius:14px;padding:10px;gap:8px;flex-wrap:wrap;align-items:center}
   #actionbar .msg{flex:1 1 100%;font-size:14px;color:var(--muted)}
@@ -176,27 +186,27 @@
 <div id="crosshair"></div>
 
 <div id="topbar">
-  <div class="chip" id="title">🦌 RoCo Hunt</div>
+  <div class="chip" id="title">RoCo Hunt</div>
   <button class="chip" id="wxChip" aria-label="Weather"></button>
   <button class="chip" id="syncChip">Local only</button>
-  <button class="chip" id="setupBtn" aria-label="Setup">⚙️</button>
+  <button class="chip" id="setupBtn" aria-label="Setup"><svg class="ui" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37c1 .608 2.296.07 2.572-1.065"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/></g></svg></button>
 </div>
 <div class="chip" id="hint">Zoom in to see property lines</div>
 
 <div id="actionbar"></div>
 
 <div id="toolbar">
-  <button data-tool="pin"><span class="i">📍</span>Pin</button>
-  <button data-tool="line"><span class="i">〰️</span>Line</button>
-  <button data-tool="track"><span class="i">👣</span>Track</button>
-  <button data-tool="measure"><span class="i">📏</span>Measure</button>
-  <button data-tool="marks"><span class="i">📋</span>Marks</button>
+  <button data-tool="pin"><span class="i"><svg class="ui" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M17.657 16.657L13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0"/></g></svg></span>Pin</button>
+  <button data-tool="line"><span class="i"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0-4 0M19 7a2 2 0 1 0 0-4a2 2 0 0 0 0 4m-8 12h5.5a3.5 3.5 0 0 0 0-7h-8a3.5 3.5 0 0 1 0-7H13"/></svg></span>Line</button>
+  <button data-tool="track"><span class="i"><svg class="ui" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 6h5.426a1 1 0 0 1 .863.496l1.064 1.823a3 3 0 0 0 1.896 1.407l4.677 1.114A4 4 0 0 1 21 14.73V17a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1m10 7l1-2"/><path d="M8 18v-1a4 4 0 0 0-4-4H3m7-1l1.5-3"/></g></svg></span>Track</button>
+  <button data-tool="measure"><span class="i"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m17 3l4 4L7 21l-4-4zm-1 4l-1.5-1.5M13 10l-1.5-1.5M10 13l-1.5-1.5M7 16l-1.5-1.5"/></svg></span>Measure</button>
+  <button data-tool="marks"><span class="i"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5h8m-8 4h5m-5 6h8m-8 4h5M3 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm0 10a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></span>Marks</button>
 </div>
-<button id="layersBtn" class="float"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z" fill="#ff8a1f" stroke="#1d231f"/><path d="m2 12.5 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>Layers</button>
+<button id="layersBtn" class="float"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4L4 8l8 4l8-4zm-8 8l8 4l8-4M4 16l8 4l8-4"/></svg>Layers</button>
 <div id="rightBtns" class="float">
-  <button class="fbtn" id="bmBtn" aria-label="Map type">Sat</button>
-  <button class="fbtn" id="dBtn" aria-label="2D or 3D">2D</button>
-  <button class="fbtn" id="locBtn" aria-label="My location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="fbtn lab" id="bmBtn" aria-label="Map type"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m3 7l6-3l6 3l6-3v13l-6 3l-6-3l-6 3zm6-3v13m6-10v13"/></svg><span>Sat</span></button>
+  <button class="fbtn lab" id="dBtn" aria-label="2D or 3D"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 3l8 4.5v9L12 21l-8-4.5v-9zm0 9l8-4.5M12 12v9m0-9L4 7.5"/></svg><span>2D</span></button>
+  <button class="fbtn" id="locBtn" aria-label="My location"><svg class="ui" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0m8-10v2m0 16v2m8-10h2M2 12h2"/></g></svg></button>
 </div>
 
 <div class="sheet-wrap" id="sheetWrap"><div class="sheet" id="sheet"></div></div>
@@ -239,12 +249,12 @@ const POINT_TYPES = [
   {id:"bedding", e:"🛏️", label:"Bedding", color:"#8a3b2a", icon:"other", retired:true}
 ];
 const LINE_TYPES = [
-  {id:"logroad", e:"🟫", label:"Logging road", color:"#c08a4a", dash:false},
-  {id:"gravel", e:"⬜", label:"Gravel road", color:"#ece6d6", dash:false},
-  {id:"trail", e:"🦌", label:"Deer trail", color:"#ff9d2e", dash:true},
-  {id:"access", e:"🥾", label:"Access route", color:"#3fd0ff", dash:true},
-  {id:"boundary", e:"🚩", label:"Line/flagging", color:"#ff4fd8", dash:false},
-  {id:"track", e:"👣", label:"GPS track", color:"#ffe14d", dash:true},
+  {id:"logroad", e:"🟫", label:"Logging road", color:"#b07a3e", dash:false},
+  {id:"gravel", e:"⬜", label:"Gravel road", color:"#e8dfc8", dash:false},
+  {id:"trail", e:"🦌", label:"Deer trail", color:"#e8a25a", dash:"dot"},
+  {id:"access", e:"🥾", label:"Access route", color:"#8fc9ff", dash:true},
+  {id:"boundary", e:"🚩", label:"Line/flagging", color:"#ff6fa8", dash:false},
+  {id:"track", e:"👣", label:"GPS track", color:"#b6e36a", dash:true},
   {id:"lineother", e:"〰️", label:"Other", color:"#ffffff", dash:false}
 ];
 const ROAD_TYPES = ["logroad", "gravel"];
@@ -281,7 +291,7 @@ const typeInfo = id => POINT_TYPES.find(t=>t.id===id) || LINE_TYPES.find(t=>t.id
 function iconSvg(t){ const ic = ICONS[t.icon || t.id] || ICONS.other; return `<svg viewBox="${ic[0]}" aria-hidden="true"><path fill="#fff" d="${ic[1]}"/></svg>`; }
 function typeIcon(t, px){
   px = px || 26;
-  if (LINE_TYPES.includes(t)) return `<span class="tl" style="width:${px}px;height:${px}px"><svg viewBox="0 0 24 24"><path d="M3 17c4-6 7 2 11-4s5-6 7-7" fill="none" stroke="${t.color}" stroke-width="3.2" stroke-linecap="round" ${t.dash ? 'stroke-dasharray="4 3.5"' : ""}/></svg></span>`;
+  if (LINE_TYPES.includes(t)) return `<span class="tl" style="width:${px}px;height:${px}px"><svg viewBox="0 0 24 24"><path d="M3 17c4-6 7 2 11-4s5-6 7-7" fill="none" stroke="${t.color}" stroke-width="3.2" stroke-linecap="round" ${t.dash === "dot" ? 'stroke-dasharray="0.1 4.6"' : t.dash ? 'stroke-dasharray="4 3.5"' : ""}/></svg></span>`;
   return `<span class="ti" style="background:${t.color};width:${px}px;height:${px}px">${iconSvg(t)}</span>`;
 }
 
@@ -405,7 +415,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const IS_STANDALONE = navigator.standalone === true || !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "m" + Date.now().toString(36) + Math.random().toString(36).slice(2));
-if (groupCount() > 1) $("#title").textContent = "🦌 " + activeGroup().label;
+function setTitle(t){ $("#title").innerHTML = typeIcon(typeInfo("harvest"), 20) + "<span>" + esc(t) + "</span>"; }
+setTitle(groupCount() > 1 ? activeGroup().label : "RoCo Hunt");
 function toast(msg, ms=2600){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none", ms); }
 function haversine(a, b){ const R=6371008.8, r=Math.PI/180; const dLat=(b[1]-a[1])*r, dLon=(b[0]-a[0])*r; const x=Math.sin(dLat/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 function pathLen(c){ let d=0; for(let i=1;i<c.length;i++) d+=haversine(c[i-1],c[i]); return d; }
@@ -471,34 +482,40 @@ map.on("load", () => {
   map.addSource("pulse", {type:"geojson", data:EMPTY});
 
   map.addLayer({id:"wma-fill", type:"fill", source:"wma", paint:{"fill-color":"#000","fill-opacity":0.01}});
-  map.addLayer({id:"wma-casing", type:"line", source:"wma", paint:{"line-color":"#00262e","line-opacity":0.6,"line-width":["interpolate",["linear"],["zoom"],10,3.5,16,6.5]}});
-  map.addLayer({id:"wma-line", type:"line", source:"wma", paint:{"line-color":"#22e4ff","line-width":["interpolate",["linear"],["zoom"],10,2,16,4],"line-dasharray":[3,1.5]}});
+  map.addLayer({id:"wma-casing", type:"line", source:"wma", paint:{"line-color":"#00262e","line-opacity":0.35,"line-width":["interpolate",["linear"],["zoom"],10,2.4,16,3.8]}});
+  map.addLayer({id:"wma-line", type:"line", source:"wma", paint:{"line-color":"#5fd6ea","line-width":["interpolate",["linear"],["zoom"],10,1.2,16,2],"line-dasharray":[3,2.2]}});
 
   map.addLayer({id:"parcels-fill", type:"fill", source:"parcels", minzoom:CFG.parcelMinZoom, paint:{"fill-color":"#000","fill-opacity":0.01}});
-  map.addLayer({id:"parcels-line", type:"line", source:"parcels", minzoom:CFG.parcelMinZoom, paint:{"line-color":"#ffd400","line-opacity":0.9,"line-width":["interpolate",["linear"],["zoom"],13,0.8,17,2.2]}});
+  map.addLayer({id:"parcels-line", type:"line", source:"parcels", minzoom:CFG.parcelMinZoom, paint:{"line-color":"#ffd400","line-opacity":0.75,"line-width":["interpolate",["linear"],["zoom"],13,0.6,17,1.3]}});
 
   map.addLayer({id:"ours-fill", type:"fill", source:"ours", paint:{"fill-color":"#000","fill-opacity":0.01}});
-  map.addLayer({id:"ours-line", type:"line", source:"ours", paint:{"line-color":"#ff8a1f","line-width":["interpolate",["linear"],["zoom"],11,2,17,4.5]}});
+  map.addLayer({id:"ours-line", type:"line", source:"ours", paint:{"line-color":"#ff8a1f","line-opacity":0.95,"line-width":["interpolate",["linear"],["zoom"],11,1.4,17,2.6]}});
 
-  map.addLayer({id:"sel-line", type:"line", source:"sel", paint:{"line-color":"#ffffff","line-width":3.5,"line-dasharray":[2,1.5]}});
+  map.addLayer({id:"sel-line", type:"line", source:"sel", paint:{"line-color":"#ffffff","line-width":2.5,"line-dasharray":[2,1.5]}});
 
   const colorExpr = ["match", ["get","type"]];
   LINE_TYPES.forEach(t => colorExpr.push(t.id, t.color));
   colorExpr.push("#ffffff");
-  const dashIds = LINE_TYPES.filter(t=>t.dash).map(t=>t.id);
+  const dashIds = LINE_TYPES.filter(t=>t.dash === true).map(t=>t.id);
+  const dotIds = LINE_TYPES.filter(t=>t.dash === "dot").map(t=>t.id);
+  // Roads a little wider than scouting lines; all thinner than before
+  const coreW = ["interpolate",["linear"],["zoom"], 12, ["match",["get","type"],"gravel",1.6,"logroad",1.4,1.4], 16, ["match",["get","type"],"gravel",3.2,"logroad",2.6,2.4]];
+  const caseW = ["interpolate",["linear"],["zoom"], 12, ["match",["get","type"],"gravel",3.2,"logroad",3,2.8], 16, ["match",["get","type"],"gravel",5,"logroad",4.4,4]];
+  const notDraft = ["!=", ["get","draft"], true];
   map.addLayer({id:"pulse-line", type:"line", source:"pulse", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#ff8a1f","line-blur":4,"line-opacity":0,"line-width":["interpolate",["linear"],["zoom"],12,12,16,22]}});
-  map.addLayer({id:"lines-casing", type:"line", source:"lines", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#000","line-opacity":0.55,"line-width":["interpolate",["linear"],["zoom"],12,3.5,16,7]}});
-  map.addLayer({id:"lines-solid", type:"line", source:"lines", filter:["all", ["!", ["in", ["get","type"], ["literal", dashIds]]], ["!=", ["get","draft"], true]], layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":colorExpr,"line-width":["interpolate",["linear"],["zoom"],12,2,16,4]}});
-  map.addLayer({id:"lines-dash", type:"line", source:"lines", filter:["any", ["in", ["get","type"], ["literal", dashIds]], ["==", ["get","draft"], true]], layout:{"line-join":"round"}, paint:{"line-opacity":["case", ["==", ["get","draft"], true], 0.8, 1], "line-color":colorExpr,"line-width":["interpolate",["linear"],["zoom"],12,2,16,4],"line-dasharray":[2,1.2]}});
+  map.addLayer({id:"lines-casing", type:"line", source:"lines", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":["match",["get","type"],"gravel","#2b2418","logroad","#1e150b","#000"],"line-opacity":["match",["get","type"],"gravel",0.6,"logroad",0.6,0.35],"line-width":caseW}});
+  map.addLayer({id:"lines-solid", type:"line", source:"lines", filter:["all", ["!", ["in", ["get","type"], ["literal", dashIds.concat(dotIds)]]], notDraft], layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":colorExpr,"line-width":coreW}});
+  map.addLayer({id:"lines-dash", type:"line", source:"lines", filter:["any", ["in", ["get","type"], ["literal", dashIds]], ["==", ["get","draft"], true]], layout:{"line-join":"round"}, paint:{"line-opacity":["case", ["==", ["get","draft"], true], 0.8, 1], "line-color":colorExpr,"line-width":coreW,"line-dasharray":[2.2,1.8]}});
+  map.addLayer({id:"lines-dot", type:"line", source:"lines", filter:["all", ["in", ["get","type"], ["literal", dotIds]], notDraft], layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":colorExpr,"line-width":coreW,"line-dasharray":[0,2]}});
   // Road names along logging and gravel roads (zoomed in)
   map.addLayer({id:"road-names", type:"symbol", source:"lines", minzoom:14,
     filter:["all", ["in", ["get","type"], ["literal", ROAD_TYPES]], ["!=", ["get","name"], ""]],
     layout:{"symbol-placement":"line", "text-field":["get","name"], "text-font":["Noto Sans Bold"], "text-size":12, "text-offset":[0,-0.9], "text-max-angle":45,
       "visibility": settings.showRoadNames === false ? "none" : "visible"},
-    paint:{"text-color":"#ffffff", "text-halo-color":"#000000", "text-halo-width":1.6}});
+    paint:{"text-color":"#ffffff", "text-halo-color":"#000000", "text-halo-width":1.3}});
   map.addLayer({id:"lines-hit", type:"line", source:"lines", paint:{"line-color":"#000","line-opacity":0.01,"line-width":22}});
 
-  map.addLayer({id:"draft-line", type:"line", source:"draft", filter:["==",["geometry-type"],"LineString"], paint:{"line-color":"#fff","line-width":3,"line-dasharray":[1.5,1]}});
+  map.addLayer({id:"draft-line", type:"line", source:"draft", filter:["==",["geometry-type"],"LineString"], paint:{"line-color":"#fff","line-width":2.5,"line-dasharray":[1.5,1]}});
   map.addLayer({id:"draft-pts", type:"circle", source:"draft", filter:["==",["geometry-type"],"Point"], paint:{"circle-radius":6,"circle-color":"#ff8a1f","circle-stroke-color":"#fff","circle-stroke-width":2}});
 
   applyBasemap(); applyLayerVis();
@@ -641,7 +658,7 @@ function applyBasemap(){
   const b = settings.basemap, show = {"bm-sat": b==="sat" || b==="hyb", "bm-topo": b==="topo", "bm-hyb-contours": b==="hyb", "bm-hyb-roads": b==="hyb", "bm-hyb-labels": b==="hyb"};
   Object.entries(show).forEach(([id, on]) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
   const short = {sat:"Sat", topo:"Topo", hyb:"Hyb"};
-  $("#bmBtn").textContent = short[settings.basemap] || "Sat";
+  $("#bmBtn span").textContent = short[settings.basemap] || "Sat";
 }
 function applyLayerVis(){
   const vis = (ids, on) => ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
@@ -655,7 +672,7 @@ function set3D(on){
   is3D = on;
   if (on){ map.setTerrain({source:"dem", exaggeration:1.4}); map.easeTo({pitch:62, duration:800}); }
   else { map.setTerrain(null); map.easeTo({pitch:0, bearing:0, duration:600}); }
-  const b = $("#dBtn"); b.textContent = on ? "3D" : "2D"; b.classList.toggle("on", on);
+  const b = $("#dBtn"); b.querySelector("span").textContent = on ? "3D" : "2D"; b.classList.toggle("on", on);
 }
 
 /* ================= MARKS ================= */
@@ -1349,17 +1366,17 @@ function openLayers(){
   openSheet(`<h2>Map layers</h2>
     <label>Basemap</label>
     <div class="seg" id="bmSeg">${Object.entries(BASEMAPS).map(([k,v]) => `<button data-bm="${k}" class="${settings.basemap===k?"sel":""}">${v.label}</button>`).join("")}</div>
-    <div class="toggle" style="margin-top:10px"><span>⛰️ 3D terrain</span><input type="checkbox" id="t3d" ${is3D?"checked":""}></div>
-    <div class="toggle"><span>🟨 Property lines &amp; owners</span><input type="checkbox" id="tPar" ${settings.showParcels?"checked":""}></div>
-    <div class="toggle"><span>🟦 Public hunting land (WMA, cyan outline)</span><input type="checkbox" id="tWma" ${settings.showWma?"checked":""}></div>
-    <div class="toggle"><span>🟧 Hunting land outline</span><input type="checkbox" id="tOurs" ${settings.showOurs?"checked":""}></div>
+    <div class="toggle" style="margin-top:10px"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 20h18L14.079 5.388a2.3 2.3 0 0 0-4.158 0z"/><path d="m7.5 11l2 2.5L12 11l2 3l2.5-2"/></g></svg>3D terrain</span><input type="checkbox" id="t3d" ${is3D?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#ffd400;border-top-style:solid"></i>Property lines &amp; owners</span><input type="checkbox" id="tPar" ${settings.showParcels?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#5fd6ea;border-top-style:dashed"></i>Public hunting land (WMA)</span><input type="checkbox" id="tWma" ${settings.showWma?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#ff8a1f;border-top-style:solid"></i>Hunting land outline</span><input type="checkbox" id="tOurs" ${settings.showOurs?"checked":""}></div>
     <h3>Marks</h3><div id="lgWrap">${layerGroupsHtml()}</div>
     <p class="muted">▾ shows the seasons (July 1 – June 30). These choices only change this phone.</p>
     <div class="row"><button class="btn small" data-act="lg-all">Show all</button><button class="btn small" data-act="lg-none">Hide all</button></div>
     <h3>Roads</h3>
-    <div class="toggle"><span>🟫 Logging roads <span class="muted">· ${roadCount("logroad")}</span></span><input type="checkbox" id="tLog" ${settings.showLogRoads!==false?"checked":""}></div>
-    <div class="toggle"><span>⬜ Gravel roads <span class="muted">· ${roadCount("gravel")}</span></span><input type="checkbox" id="tGrav" ${settings.showGravel!==false?"checked":""}></div>
-    <div class="toggle"><span>🔤 Road names</span><input type="checkbox" id="tNames" ${settings.showRoadNames!==false?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#b07a3e;border-top-style:solid"></i>Logging roads <span class="muted">· ${roadCount("logroad")}</span></span><input type="checkbox" id="tLog" ${settings.showLogRoads!==false?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#e8dfc8;border-top-style:solid"></i>Gravel roads <span class="muted">· ${roadCount("gravel")}</span></span><input type="checkbox" id="tGrav" ${settings.showGravel!==false?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border:0;font-style:normal;font-weight:800;font-size:12px;height:auto">Aa</i>Road names</span><input type="checkbox" id="tNames" ${settings.showRoadNames!==false?"checked":""}></div>
     <p class="muted">In 3D, drag with two fingers to tilt and twist to rotate.</p>
     <div class="row"><button class="btn" data-act="home">Zoom to hunting land</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
   $("#bmSeg").addEventListener("click", e => { const b = e.target.closest("button[data-bm]"); if(!b) return; settings.basemap = b.dataset.bm; saveSettings(); applyBasemap(); document.querySelectorAll("#bmSeg button").forEach(x=>x.classList.toggle("sel", x===b)); });
@@ -1741,14 +1758,15 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 function updateSyncChip(txt){
   const c = $("#syncChip");
-  if (txt){ c.textContent = txt; return; }
-  if (!sbConfigured()){ c.textContent = "📱 Local only"; return; }
-  if (!auth){ c.textContent = "🔑 Sign in"; return; }
-  if (auth.family === false){ c.textContent = "⛔ Not on family list"; return; }
-  if (syncError){ c.textContent = "⚠️ Sync issue"; return; }
-  if (!lastSync){ c.textContent = "🔄 Family sync"; return; }
+  const show = (cls, t) => { c.innerHTML = `<i class="sdot ${cls}"></i><span>${t}</span>`; };
+  if (txt){ show("busy", txt); return; }
+  if (!sbConfigured()){ show("", "Local only"); return; }
+  if (!auth){ show("warn", "Sign in"); return; }
+  if (auth.family === false){ show("bad", "Not on family list"); return; }
+  if (syncError){ show("bad", "Sync issue"); return; }
+  if (!lastSync){ show("", "Family sync"); return; }
   const mins = Math.round((Date.now() - lastSync)/60000);
-  c.textContent = "✅ Synced" + (mins >= 1 ? " " + mins + "m ago" : "") + (dirty.size ? " · " + dirty.size + " waiting" : "");
+  show(dirty.size ? "warn" : "ok", "Synced" + (mins >= 1 ? " " + mins + "m ago" : "") + (dirty.size ? " · " + dirty.size + " waiting" : ""));
 }
 setInterval(() => { if (document.visibilityState === "visible") syncNow(false); else updateSyncChip(); }, CFG.syncEveryMs);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(false); });
@@ -1880,7 +1898,7 @@ document.addEventListener("click", async e => {
     case "home": closeSheet(); goHome(); break;
     case "set-save": {
       settings.name = $("#sName").value.trim();
-      if ($("#sGroup") && $("#sGroup").value.trim()){ activeGroup().label = $("#sGroup").value.trim(); saveGroups(); $("#title").textContent = "🦌 " + activeGroup().label; }
+      if ($("#sGroup") && $("#sGroup").value.trim()){ activeGroup().label = $("#sGroup").value.trim(); saveGroups(); setTitle(activeGroup().label); }
       const newParcels = $("#sParcels").value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);
       if (newParcels.join("|") !== ourParcels().join("|")){ settings.parcels = newParcels; settings.homeBounds = null; saveSettings(); loadOurs(true); }
       const newUrl = $("#sUrl").value.trim(), newKey = $("#sKey").value.trim();
@@ -1982,7 +2000,7 @@ document.addEventListener("click", async e => {
     case "grp-remove": {
       if (el.dataset.confirm !== "1"){ el.dataset.confirm = "1"; el.textContent = "Tap again to remove"; break; }
       localStorage.removeItem("hm_g_" + el.dataset.id); delete groups.list[el.dataset.id]; saveGroups();
-      closeSheet(); toast("Group removed from this phone"); if (groupCount() === 1) $("#title").textContent = "🦌 RoCo Hunt";
+      closeSheet(); toast("Group removed from this phone"); if (groupCount() === 1) setTitle("RoCo Hunt");
       break;
     }
     case "copy-link": {
