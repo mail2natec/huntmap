@@ -81,6 +81,8 @@
   .pstatus{scroll-margin-bottom:96px;margin-top:8px;padding:9px 12px;border-radius:10px;background:#3a2c18;border:1px solid #ff8a1f;font-size:14px;font-weight:600}
   .pstatus.err{background:#3a1a18;border-color:#d9534f}
   .sheet h2{margin:0 0 12px;font-size:18px}
+  .sheethead{position:sticky;top:-16px;z-index:2;display:flex;align-items:center;gap:8px;margin:-16px -16px 12px;padding:14px 16px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .sheethead h2{margin:0;flex:1;min-width:0}
   .sheet h3{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
   label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
   input[type=text],input[type=password],textarea,select{width:100%;background:#151c17;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit}
@@ -674,7 +676,8 @@ function applyLayerVis(){
    so only signed-in members can load them. Each picture carries its own map corners in a JPEG
    comment: no location is written in this public file. Saved on the phone after the first load. */
 const TERRAIN_PARTS = ["north", "south"];
-let terrainFor = null, terrainLoading = false;
+const TERRAIN_PROTO = "rocoterrain";
+let terrainFor = null, terrainLoading = false, terrainImgs = null;
 function jpegComment(buf){
   const b = new Uint8Array(buf); if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
   let i = 2;
@@ -687,6 +690,8 @@ function jpegComment(buf){
   }
   return null;
 }
+// lon/lat -> Web Mercator "world" units (0..1 across the whole map)
+function mercXY(lon, lat){ const s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)]; }
 async function terrainPart(name){
   const key = hereUrl() + "|terrain-" + name;
   let buf = await IDB.get("cache", key).catch(() => null);
@@ -697,12 +702,33 @@ async function terrainPart(name){
   }
   let meta = null; try { meta = JSON.parse(jpegComment(buf) || "null"); } catch(e){}
   if (!meta || !Array.isArray(meta.c) || meta.c.length !== 4) throw new Error("terrain corners missing");
+  const img = await decodeImage(new Blob([buf], {type:"image/jpeg"}));
+  if (!img) throw new Error("terrain picture unreadable");
   IDB.put("cache", key, buf).catch(() => {});
-  return {url: URL.createObjectURL(new Blob([buf], {type:"image/jpeg"})), coords: meta.c};
+  const w = img.width, h = img.height, P0 = mercXY(...meta.c[0]), Px = mercXY(...meta.c[1]), Py = mercXY(...meta.c[3]);
+  // picture pixel (u,v) -> world: P0 + u*(Px-P0)/w + v*(Py-P0)/h
+  return {img, corners: meta.c, a:(Px[0]-P0[0])/w, b:(Px[1]-P0[1])/w, c:(Py[0]-P0[0])/h, d:(Py[1]-P0[1])/h, e:P0[0], f:P0[1]};
 }
+/* The map asks for terrain as ordinary 256-px tiles; each one is drawn here from the two pictures.
+   (Ordinary tiles sit correctly on the ground in 3D; a whole-picture overlay drifts there.) */
+const terrainCanvas = () => typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement("canvas"), {width:256, height:256});
+maplibregl.addProtocol(TERRAIN_PROTO, async (params) => {
+  const m = /\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url), set = terrainImgs;
+  if (!m || !set) throw new Error("no terrain");
+  const z = +m[1], tx = +m[2], ty = +m[3], S = 256 * Math.pow(2, z);
+  const cv = terrainCanvas(), ctx = cv.getContext("2d");
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  set.parts.forEach(p => {
+    ctx.setTransform(p.a * S, p.b * S, p.c * S, p.d * S, p.e * S - tx * 256, p.f * S - ty * 256);
+    ctx.drawImage(p.img, 0, 0, p.img.width, p.img.height, -0.5, -0.5, p.img.width + 1, p.img.height + 1);   // half-pixel overlap hides the seam between halves
+  });
+  const blob = cv.convertToBlob ? await cv.convertToBlob({type:"image/png"}) : await new Promise(r => cv.toBlob(r, "image/png"));
+  return {data: await blob.arrayBuffer()};
+});
 function removeTerrain(){
-  TERRAIN_PARTS.forEach(n => { const id = "terrain-" + n; if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); });
-  terrainFor = null;
+  if (map.getLayer("lidar")) map.removeLayer("lidar");
+  if (map.getSource("lidar")) map.removeSource("lidar");
+  terrainFor = null; terrainImgs = null;
 }
 function syncTerrainUi(){ const w = $("#terOp"); if (w) w.style.display = settings.showTerrain ? "" : "none"; }
 async function applyTerrain(){
@@ -710,11 +736,11 @@ async function applyTerrain(){
   const here = hereUrl(), op = settings.terrainOpacity ?? 0.6;
   if (terrainFor && terrainFor !== here) removeTerrain();   // another group is open now
   if (!settings.showTerrain || !here){
-    TERRAIN_PARTS.forEach(n => map.getLayer("terrain-" + n) && map.setLayoutProperty("terrain-" + n, "visibility", "none"));
+    if (map.getLayer("lidar")) map.setLayoutProperty("lidar", "visibility", "none");
     return;
   }
   if (terrainFor === here){
-    TERRAIN_PARTS.forEach(n => { const id = "terrain-" + n; map.setLayoutProperty(id, "visibility", "visible"); map.setPaintProperty(id, "raster-opacity", op); });
+    map.setLayoutProperty("lidar", "visibility", "visible"); map.setPaintProperty("lidar", "raster-opacity", op);
     return;
   }
   if (terrainLoading) return;
@@ -722,12 +748,12 @@ async function applyTerrain(){
   const ep = groupEpoch;
   try {
     const parts = await Promise.all(TERRAIN_PARTS.map(terrainPart));
-    if (ep !== groupEpoch){ parts.forEach(p => URL.revokeObjectURL(p.url)); return; }
-    parts.forEach((p, i) => {
-      const id = "terrain-" + TERRAIN_PARTS[i];
-      map.addSource(id, {type:"image", url:p.url, coordinates:p.coords});
-      map.addLayer({id, type:"raster", source:id, layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":settings.terrainOpacity ?? 0.6, "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
-    });
+    if (ep !== groupEpoch) return;
+    const lons = parts.flatMap(p => p.corners.map(c => c[0])), lats = parts.flatMap(p => p.corners.map(c => c[1]));
+    terrainImgs = {parts};
+    map.addSource("lidar", {type:"raster", tiles:[TERRAIN_PROTO + "://t" + Date.now().toString(36) + "/{z}/{x}/{y}"], tileSize:256, minzoom:10, maxzoom:17,
+      bounds:[Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]});
+    map.addLayer({id:"lidar", type:"raster", source:"lidar", layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":settings.terrainOpacity ?? 0.6, "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
     terrainFor = here;
   } catch(e){
     if (e.switched) return;
@@ -741,7 +767,17 @@ async function applyTerrain(){
 }
 function set3D(on){
   is3D = on;
-  if (on){ map.setTerrain({source:"dem", exaggeration:1.4}); map.easeTo({pitch:62, duration:800}); }
+  if (on){
+    // Tilt first, then raise the ground once the tilt is done. Raising it during the tilt could leave the map
+    // blank (camera ends up inside a ridge), and starting very close in made 3D open zoomed in too far.
+    const z = Math.min(map.getZoom(), 15.5);
+    map.easeTo({pitch:60, zoom:z, duration:800});
+    map.once("moveend", () => {
+      if (!is3D) return;
+      map.setTerrain({source:"dem", exaggeration:1.3});
+      setTimeout(() => { if (is3D && map.getZoom() > z + 0.15) map.easeTo({zoom:z, duration:500}); }, 1500);
+    });
+  }
   else { map.setTerrain(null); map.easeTo({pitch:0, bearing:0, duration:600}); }
   const b = $("#dBtn"); b.querySelector("span").textContent = on ? "3D" : "2D"; b.classList.toggle("on", on);
 }
@@ -1434,7 +1470,7 @@ function pulseMark(m){
 
 const roadCount = t => liveMarks().filter(m => m.kind === "line" && m.type === t).length;
 function openLayers(){
-  openSheet(`<h2>Map layers</h2>
+  openSheet(`<div class="sheethead"><h2>Map layers</h2><button class="btn small" data-act="home">Zoom to hunting land</button><button class="btn small" data-act="sheet-cancel">Close</button></div>
     <label>Basemap</label>
     <div class="seg" id="bmSeg">${Object.entries(BASEMAPS).map(([k,v]) => `<button data-bm="${k}" class="${settings.basemap===k?"sel":""}">${v.label}</button>`).join("")}</div>
     <div class="toggle" style="margin-top:10px"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 20h18L14.079 5.388a2.3 2.3 0 0 0-4.158 0z"/><path d="m7.5 11l2 2.5L12 11l2 3l2.5-2"/></g></svg>3D terrain</span><input type="checkbox" id="t3d" ${is3D?"checked":""}></div>
@@ -1450,8 +1486,7 @@ function openLayers(){
     <div class="toggle"><span><i class="swatch" style="border-top-color:#b07a3e;border-top-style:solid"></i>Logging roads <span class="muted">· ${roadCount("logroad")}</span></span><input type="checkbox" id="tLog" ${settings.showLogRoads!==false?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#e8dfc8;border-top-style:solid"></i>Gravel roads <span class="muted">· ${roadCount("gravel")}</span></span><input type="checkbox" id="tGrav" ${settings.showGravel!==false?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border:0;font-style:normal;font-weight:800;font-size:12px;height:auto">Aa</i>Road names</span><input type="checkbox" id="tNames" ${settings.showRoadNames!==false?"checked":""}></div>
-    <p class="muted">In 3D, drag with two fingers to tilt and twist to rotate.</p>
-    <div class="row"><button class="btn" data-act="home">Zoom to hunting land</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
+    <p class="muted">In 3D, drag with two fingers to tilt and twist to rotate.</p>`);
   $("#bmSeg").addEventListener("click", e => { const b = e.target.closest("button[data-bm]"); if(!b) return; settings.basemap = b.dataset.bm; saveSettings(); applyBasemap(); document.querySelectorAll("#bmSeg button").forEach(x=>x.classList.toggle("sel", x===b)); });
   $("#t3d").addEventListener("change", e => set3D(e.target.checked));
   $("#tTer").addEventListener("change", e => { settings.showTerrain = e.target.checked; saveSettings(); syncTerrainUi(); applyTerrain(); });
