@@ -732,17 +732,42 @@ maplibregl.addProtocol(TERRAIN_PROTO, async (params) => {
   const blob = cv.convertToBlob ? await cv.convertToBlob({type:"image/png"}) : await new Promise(r => cv.toBlob(r, "image/png"));
   return {data: await blob.arrayBuffer()};
 });
-// Saved terrain shows right away; once per app open, quietly check the server for a newer version and redraw if it changed
+// Saved terrain shows right away. Once per app open, ask the server for each picture's small info record
+// (about 1 KB) and download the pictures again only if they changed since this phone saved them.
+const terrainStatus = {};   // group -> line shown under the terrain switch
+function setTerrainStatus(here, msg){
+  const t = new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  terrainStatus[here] = msg + " · " + t;
+  const el = $("#terStatus"); if (el && hereUrl() === here){ el.textContent = terrainStatus[here]; syncTerrainUi(); }
+}
+async function terrainSig(name){
+  const r = await storageReq("info/photos/terrain/" + name + ".jpg", {}, 15000);
+  if (!r.ok) throw new Error("terrain info HTTP " + r.status);
+  const j = await r.json(), m = j.metadata || {};
+  const sig = [j.version, j.etag || m.eTag, j.last_modified || j.updated_at, j.size || m.size || m.contentLength];
+  if (!sig.some(v => v !== undefined && v !== null)) throw new Error("terrain info empty");
+  return JSON.stringify(sig);
+}
 async function refreshTerrain(here, parts){
   if (terrainChecked.has(here) || !navigator.onLine) return;
   terrainChecked.add(here);
-  const ep = groupEpoch;
+  const ep = groupEpoch, allFresh = parts.every(p => !p.fromCache);
+  const sigKey = "hm_tsig_" + here.replace(/[^a-z0-9]/gi, "");
+  let sigs = null;
+  try { sigs = await Promise.all(TERRAIN_PARTS.map(terrainSig)); } catch(e){ if (e.switched) return; console.warn("terrain info", e); }
+  if (ep !== groupEpoch || hereUrl() !== here) return;
+  if (sigs && allFresh){ LS.set(sigKey, sigs); setTerrainStatus(here, "Just downloaded"); return; }
+  if (sigs && JSON.stringify(LS.get(sigKey, null)) === JSON.stringify(sigs)){ setTerrainStatus(here, "Up to date (quick check)"); return; }
+  if (!sigs && allFresh){ setTerrainStatus(here, "Just downloaded"); return; }
+  // Changed (or the quick check isn't available): download and compare
   try {
     const same = (a, b) => { if (a.byteLength !== b.byteLength) return false; const x = new Uint8Array(a), y = new Uint8Array(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
     const fresh = await Promise.all(TERRAIN_PARTS.map(n => terrainPart(n, true)));
     if (ep !== groupEpoch || hereUrl() !== here) return;
-    if (fresh.every((f, i) => same(f.buf, parts[i].buf))) return;
-    removeTerrain(); applyTerrain();   // newer pictures are saved now; draw them
+    if (sigs) LS.set(sigKey, sigs);
+    const changed = !fresh.every((f, i) => same(f.buf, parts[i].buf));
+    setTerrainStatus(here, changed ? "Updated to newest terrain" : sigs ? "Up to date" : "Up to date (full check)");
+    if (changed){ removeTerrain(); applyTerrain(); }   // newer pictures are saved now; draw them
   } catch(e){ if (!e.switched) console.warn("terrain refresh", e); }
 }
 function removeTerrain(){
@@ -750,7 +775,7 @@ function removeTerrain(){
   if (map.getSource("lidar")) map.removeSource("lidar");
   terrainFor = null; terrainImgs = null;
 }
-function syncTerrainUi(){ const w = $("#terOp"); if (w) w.style.display = settings.showTerrain ? "" : "none"; }
+function syncTerrainUi(){ const w = $("#terOp"); if (w) w.style.display = settings.showTerrain ? "" : "none"; const st = $("#terStatus"); if (st) st.style.display = settings.showTerrain && st.textContent ? "" : "none"; }
 async function applyTerrain(){
   if (!map.getLayer("wma-fill")) return;   // map not ready yet; runs again on load
   const here = hereUrl(), op = settings.terrainOpacity ?? 0.6;
@@ -767,7 +792,7 @@ async function applyTerrain(){
   terrainLoading = true;
   const ep = groupEpoch;
   try {
-    const parts = await Promise.all(TERRAIN_PARTS.map(terrainPart));
+    const parts = await Promise.all(TERRAIN_PARTS.map(n => terrainPart(n)));
     if (ep !== groupEpoch) return;
     const lons = parts.flatMap(p => p.corners.map(c => c[0])), lats = parts.flatMap(p => p.corners.map(c => c[1]));
     terrainImgs = {parts};
@@ -775,7 +800,7 @@ async function applyTerrain(){
       bounds:[Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]});
     map.addLayer({id:"lidar", type:"raster", source:"lidar", layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":settings.terrainOpacity ?? 0.6, "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
     terrainFor = here;
-    if (parts.some(p => p.fromCache)) refreshTerrain(here, parts);
+    refreshTerrain(here, parts);
   } catch(e){
     if (e.switched) return;
     console.warn("terrain", e);
@@ -1517,6 +1542,7 @@ function openLayers(){
     <div class="toggle" style="margin-top:10px"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 20h18L14.079 5.388a2.3 2.3 0 0 0-4.158 0z"/><path d="m7.5 11l2 2.5L12 11l2 3l2.5-2"/></g></svg>3D terrain</span><input type="checkbox" id="t3d" ${is3D?"checked":""}></div>
     <div class="toggle"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M3 8c3-2 6 2 9 0s6-2 9 0M3 13c3-2 6 2 9 0s6-2 9 0M3 18c3-2 6 2 9 0s6-2 9 0"/></svg>Lidar terrain (1 m)</span><input type="checkbox" id="tTer" ${settings.showTerrain?"checked":""}></div>
     <div class="toggle" id="terOp" style="${settings.showTerrain?"":"display:none"}"><span class="muted">Terrain strength</span><input type="range" id="terRange" min="20" max="100" step="5" value="${Math.round((settings.terrainOpacity ?? 0.6)*100)}" aria-label="Terrain strength" style="width:55%;height:auto"></div>
+    <div class="muted" id="terStatus" style="${settings.showTerrain && terrainStatus[hereUrl()] ? "" : "display:none;"}font-size:12px;padding:6px 0 2px">${terrainStatus[hereUrl()] || ""}</div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#ffd400;border-top-style:solid"></i>Property lines &amp; owners</span><input type="checkbox" id="tPar" ${settings.showParcels?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#5fd6ea;border-top-style:dashed"></i>Public hunting land (WMA)</span><input type="checkbox" id="tWma" ${settings.showWma?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#ff8a1f;border-top-style:solid"></i>Hunting land outline</span><input type="checkbox" id="tOurs" ${settings.showOurs?"checked":""}></div>
