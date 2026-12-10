@@ -683,6 +683,7 @@ function applyLayerVis(){
 const TERRAIN_PARTS = ["north", "south"];
 const TERRAIN_PROTO = "rocoterrain";
 let terrainFor = null, terrainLoading = false, terrainImgs = null;
+const terrainChecked = new Set();   // groups whose saved terrain was checked against the server since the app opened
 function jpegComment(buf){
   const b = new Uint8Array(buf); if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
   let i = 2;
@@ -697,9 +698,10 @@ function jpegComment(buf){
 }
 // lon/lat -> Web Mercator "world" units (0..1 across the whole map)
 function mercXY(lon, lat){ const s = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)]; }
-async function terrainPart(name){
+async function terrainPart(name, fresh){
   const key = hereUrl() + "|terrain-" + name;
-  let buf = await IDB.get("cache", key).catch(() => null);
+  let buf = fresh ? null : await IDB.get("cache", key).catch(() => null);
+  const fromCache = !!buf;
   if (!buf){
     const r = await storageReq("authenticated/photos/terrain/" + name + ".jpg", {});
     if (!r.ok){ const e = new Error("terrain HTTP " + r.status); e.status = r.status; throw e; }
@@ -712,7 +714,7 @@ async function terrainPart(name){
   IDB.put("cache", key, buf).catch(() => {});
   const w = img.width, h = img.height, P0 = mercXY(...meta.c[0]), Px = mercXY(...meta.c[1]), Py = mercXY(...meta.c[3]);
   // picture pixel (u,v) -> world: P0 + u*(Px-P0)/w + v*(Py-P0)/h
-  return {img, corners: meta.c, a:(Px[0]-P0[0])/w, b:(Px[1]-P0[1])/w, c:(Py[0]-P0[0])/h, d:(Py[1]-P0[1])/h, e:P0[0], f:P0[1]};
+  return {img, buf, fromCache, corners: meta.c, a:(Px[0]-P0[0])/w, b:(Px[1]-P0[1])/w, c:(Py[0]-P0[0])/h, d:(Py[1]-P0[1])/h, e:P0[0], f:P0[1]};
 }
 /* The map asks for terrain as ordinary 256-px tiles; each one is drawn here from the two pictures.
    (Ordinary tiles sit correctly on the ground in 3D; a whole-picture overlay drifts there.) */
@@ -730,6 +732,19 @@ maplibregl.addProtocol(TERRAIN_PROTO, async (params) => {
   const blob = cv.convertToBlob ? await cv.convertToBlob({type:"image/png"}) : await new Promise(r => cv.toBlob(r, "image/png"));
   return {data: await blob.arrayBuffer()};
 });
+// Saved terrain shows right away; once per app open, quietly check the server for a newer version and redraw if it changed
+async function refreshTerrain(here, parts){
+  if (terrainChecked.has(here) || !navigator.onLine) return;
+  terrainChecked.add(here);
+  const ep = groupEpoch;
+  try {
+    const same = (a, b) => { if (a.byteLength !== b.byteLength) return false; const x = new Uint8Array(a), y = new Uint8Array(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
+    const fresh = await Promise.all(TERRAIN_PARTS.map(n => terrainPart(n, true)));
+    if (ep !== groupEpoch || hereUrl() !== here) return;
+    if (fresh.every((f, i) => same(f.buf, parts[i].buf))) return;
+    removeTerrain(); applyTerrain();   // newer pictures are saved now; draw them
+  } catch(e){ if (!e.switched) console.warn("terrain refresh", e); }
+}
 function removeTerrain(){
   if (map.getLayer("lidar")) map.removeLayer("lidar");
   if (map.getSource("lidar")) map.removeSource("lidar");
@@ -760,6 +775,7 @@ async function applyTerrain(){
       bounds:[Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]});
     map.addLayer({id:"lidar", type:"raster", source:"lidar", layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":settings.terrainOpacity ?? 0.6, "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
     terrainFor = here;
+    if (parts.some(p => p.fromCache)) refreshTerrain(here, parts);
   } catch(e){
     if (e.switched) return;
     console.warn("terrain", e);
