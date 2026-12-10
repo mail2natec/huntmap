@@ -301,7 +301,7 @@ const LS = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 let marks = LS.get("hm_marks", {});
-let settings = Object.assign({name:"", url:"", key:"", parcels:[], homeBounds:null, basemap:"sat", showParcels:true, showWma:true, showOurs:true, showLogRoads:true, showGravel:true, showRoadNames:true}, LS.get("hm_settings", {}));
+let settings = Object.assign({name:"", url:"", key:"", parcels:[], homeBounds:null, basemap:"sat", showParcels:true, showWma:true, showOurs:true, showLogRoads:true, showGravel:true, showRoadNames:true, showTerrain:false, terrainOpacity:0.6}, LS.get("hm_settings", {}));
 const ourParcels = () => settings.parcels || [];
 let dirty = new Set(LS.get("hm_dirty", []));
 let track = LS.get("hm_track", null);   // in-progress GPS track {pts:[[lng,lat]...], start}
@@ -667,6 +667,77 @@ function applyLayerVis(){
   vis(["ours-fill","ours-line"], settings.showOurs);
   vis(["road-names"], settings.showRoadNames !== false);
   loadParcels();
+  applyTerrain();
+}
+/* ---------- Lidar terrain (1 m slopeshade + hillshade) ----------
+   Two pictures per group, kept in that group's private storage (photos/terrain/north.jpg, south.jpg),
+   so only signed-in members can load them. Each picture carries its own map corners in a JPEG
+   comment: no location is written in this public file. Saved on the phone after the first load. */
+const TERRAIN_PARTS = ["north", "south"];
+let terrainFor = null, terrainLoading = false;
+function jpegComment(buf){
+  const b = new Uint8Array(buf); if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
+  let i = 2;
+  while (i + 4 < b.length){
+    if (b[i] !== 0xFF) return null;
+    const m = b[i+1], len = (b[i+2] << 8) | b[i+3];
+    if (m === 0xFE) return new TextDecoder().decode(b.subarray(i + 4, i + 2 + len));
+    if (m === 0xDA) return null;   // picture data starts: no comment
+    i += 2 + len;
+  }
+  return null;
+}
+async function terrainPart(name){
+  const key = hereUrl() + "|terrain-" + name;
+  let buf = await IDB.get("cache", key).catch(() => null);
+  if (!buf){
+    const r = await storageReq("authenticated/photos/terrain/" + name + ".jpg", {});
+    if (!r.ok){ const e = new Error("terrain HTTP " + r.status); e.status = r.status; throw e; }
+    buf = await r.arrayBuffer();
+  }
+  let meta = null; try { meta = JSON.parse(jpegComment(buf) || "null"); } catch(e){}
+  if (!meta || !Array.isArray(meta.c) || meta.c.length !== 4) throw new Error("terrain corners missing");
+  IDB.put("cache", key, buf).catch(() => {});
+  return {url: URL.createObjectURL(new Blob([buf], {type:"image/jpeg"})), coords: meta.c};
+}
+function removeTerrain(){
+  TERRAIN_PARTS.forEach(n => { const id = "terrain-" + n; if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); });
+  terrainFor = null;
+}
+function syncTerrainUi(){ const w = $("#terOp"); if (w) w.style.display = settings.showTerrain ? "" : "none"; }
+async function applyTerrain(){
+  if (!map.getLayer("wma-fill")) return;   // map not ready yet; runs again on load
+  const here = hereUrl(), op = settings.terrainOpacity ?? 0.6;
+  if (terrainFor && terrainFor !== here) removeTerrain();   // another group is open now
+  if (!settings.showTerrain || !here){
+    TERRAIN_PARTS.forEach(n => map.getLayer("terrain-" + n) && map.setLayoutProperty("terrain-" + n, "visibility", "none"));
+    return;
+  }
+  if (terrainFor === here){
+    TERRAIN_PARTS.forEach(n => { const id = "terrain-" + n; map.setLayoutProperty(id, "visibility", "visible"); map.setPaintProperty(id, "raster-opacity", op); });
+    return;
+  }
+  if (terrainLoading) return;
+  terrainLoading = true;
+  const ep = groupEpoch;
+  try {
+    const parts = await Promise.all(TERRAIN_PARTS.map(terrainPart));
+    if (ep !== groupEpoch){ parts.forEach(p => URL.revokeObjectURL(p.url)); return; }
+    parts.forEach((p, i) => {
+      const id = "terrain-" + TERRAIN_PARTS[i];
+      map.addSource(id, {type:"image", url:p.url, coordinates:p.coords});
+      map.addLayer({id, type:"raster", source:id, layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":settings.terrainOpacity ?? 0.6, "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
+    });
+    terrainFor = here;
+  } catch(e){
+    if (e.switched) return;
+    console.warn("terrain", e);
+    settings.showTerrain = false; saveSettings();
+    const t = $("#tTer"); if (t) t.checked = false; syncTerrainUi();
+    toast(e.message === "not signed in" ? "Sign in to see lidar terrain"
+      : (e.status === 400 || e.status === 404) ? "No lidar terrain for this group yet"
+      : !navigator.onLine ? "Lidar terrain needs signal the first time" : "Couldn't load lidar terrain");
+  } finally { terrainLoading = false; }
 }
 function set3D(on){
   is3D = on;
@@ -1367,6 +1438,8 @@ function openLayers(){
     <label>Basemap</label>
     <div class="seg" id="bmSeg">${Object.entries(BASEMAPS).map(([k,v]) => `<button data-bm="${k}" class="${settings.basemap===k?"sel":""}">${v.label}</button>`).join("")}</div>
     <div class="toggle" style="margin-top:10px"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 20h18L14.079 5.388a2.3 2.3 0 0 0-4.158 0z"/><path d="m7.5 11l2 2.5L12 11l2 3l2.5-2"/></g></svg>3D terrain</span><input type="checkbox" id="t3d" ${is3D?"checked":""}></div>
+    <div class="toggle"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M3 8c3-2 6 2 9 0s6-2 9 0M3 13c3-2 6 2 9 0s6-2 9 0M3 18c3-2 6 2 9 0s6-2 9 0"/></svg>Lidar terrain (1 m)</span><input type="checkbox" id="tTer" ${settings.showTerrain?"checked":""}></div>
+    <div class="toggle" id="terOp" style="${settings.showTerrain?"":"display:none"}"><span class="muted">Terrain strength</span><input type="range" id="terRange" min="20" max="100" step="5" value="${Math.round((settings.terrainOpacity ?? 0.6)*100)}" aria-label="Terrain strength" style="width:55%;height:auto"></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#ffd400;border-top-style:solid"></i>Property lines &amp; owners</span><input type="checkbox" id="tPar" ${settings.showParcels?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#5fd6ea;border-top-style:dashed"></i>Public hunting land (WMA)</span><input type="checkbox" id="tWma" ${settings.showWma?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#ff8a1f;border-top-style:solid"></i>Hunting land outline</span><input type="checkbox" id="tOurs" ${settings.showOurs?"checked":""}></div>
@@ -1381,6 +1454,8 @@ function openLayers(){
     <div class="row"><button class="btn" data-act="home">Zoom to hunting land</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
   $("#bmSeg").addEventListener("click", e => { const b = e.target.closest("button[data-bm]"); if(!b) return; settings.basemap = b.dataset.bm; saveSettings(); applyBasemap(); document.querySelectorAll("#bmSeg button").forEach(x=>x.classList.toggle("sel", x===b)); });
   $("#t3d").addEventListener("change", e => set3D(e.target.checked));
+  $("#tTer").addEventListener("change", e => { settings.showTerrain = e.target.checked; saveSettings(); syncTerrainUi(); applyTerrain(); });
+  $("#terRange").addEventListener("input", e => { settings.terrainOpacity = Number(e.target.value) / 100; saveSettings(); applyTerrain(); });
   $("#tPar").addEventListener("change", e => { settings.showParcels = e.target.checked; saveSettings(); applyLayerVis(); });
   $("#tWma").addEventListener("change", e => { settings.showWma = e.target.checked; saveSettings(); applyLayerVis(); });
   $("#tOurs").addEventListener("change", e => { settings.showOurs = e.target.checked; saveSettings(); applyLayerVis(); });
