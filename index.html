@@ -77,6 +77,11 @@
   .sheet-wrap{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
   .sheet{width:100%;max-width:560px;max-height:86vh;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid var(--line)}
   .sheet.tall{height:calc(100% - env(safe-area-inset-top) - 10px);max-height:none}
+  .sheet-wrap.floating{background:none;pointer-events:none}
+  .sheet-wrap.floating .sheet{pointer-events:auto;position:absolute;width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 90px);border-radius:14px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.5);padding-bottom:16px}
+  .sheet-wrap.floating .sheethead{cursor:move;user-select:none;touch-action:none}
+  #bmSeg{gap:1px;background:var(--line)}
+  #bmSeg button:not(.sel){background:var(--panel)}
   .actbar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--panel);margin:14px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);border-top:1px solid var(--line);z-index:2}
   .pstatus{scroll-margin-bottom:96px;margin-top:8px;padding:9px 12px;border-radius:10px;background:#3a2c18;border:1px solid #ff8a1f;font-size:14px;font-weight:600}
   .pstatus.err{background:#3a1a18;border-color:#d9534f}
@@ -308,7 +313,7 @@ const LS = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 let marks = LS.get("hm_marks", {});
-let settings = Object.assign({name:"", url:"", key:"", parcels:[], homeBounds:null, basemap:"sat", showParcels:true, showWma:true, showOurs:true, showLogRoads:true, showGravel:true, showRoadNames:true, showTerrain:false, terrainOpacity:0.6}, LS.get("hm_settings", {}));
+let settings = Object.assign({name:"", url:"", key:"", parcels:[], homeBounds:null, basemap:"leaf", showParcels:true, showWma:true, showOurs:true, showLogRoads:true, showGravel:true, showRoadNames:true, showTerrain:false, terrainOpacity:0.6}, LS.get("hm_settings", {}));
 const ourParcels = () => settings.parcels || [];
 let dirty = new Set(LS.get("hm_dirty", []));
 let track = LS.get("hm_track", null);   // in-progress GPS track {pts:[[lng,lat]...], start}
@@ -325,6 +330,8 @@ const getMark = id => marks[id] || privateMarks[id];
 let auth = LS.get("hm_auth", null);
 const saveAuth = () => LS.set("hm_auth", auth);
 const saveSettings = () => LS.set("hm_settings", settings);
+// Dec 2026: Leaf-off (VA 2023) became the main imagery. Move phones still on Satellite over once; after that their choice sticks.
+if (!settings.leafDefault){ if (settings.basemap === "sat") settings.basemap = "leaf"; settings.leafDefault = true; saveSettings(); }
 const saveDirty = () => LS.set("hm_dirty", [...dirty]);
 
 /* ---------- Hunting groups ----------
@@ -435,10 +442,10 @@ function arcQuery(layerUrl, params){ return layerUrl + "/query?" + new URLSearch
 
 /* ================= MAP ================= */
 const BASEMAPS = {
+  leaf: {label:"Leaf-off (VA 2023)", src:"leaf"},
   sat:  {label:"Satellite", src:"sat"},
   topo: {label:"Topo", src:"topo"},
-  hyb:  {label:"Hybrid (satellite + contours)", src:"hyb"},
-  leaf: {label:"Leaf-off (VA 2023)", src:"leaf"}
+  hyb:  {label:"Hybrid (leaf-off + contours)", src:"hyb"}
 };
 const map = new maplibregl.Map({
   container: "map",
@@ -665,8 +672,8 @@ async function loadWma(){
 
 /* ---------- layers / basemap ---------- */
 function applyBasemap(){
-  if (!BASEMAPS[settings.basemap]) settings.basemap = "sat";   // a basemap that was removed falls back to Satellite
-  const b = settings.basemap, show = {"bm-sat": b==="sat" || b==="hyb", "bm-topo": b==="topo", "bm-leaf": b==="leaf", "bm-hyb-contours": b==="hyb", "bm-hyb-roads": b==="hyb", "bm-hyb-labels": b==="hyb"};
+  if (!BASEMAPS[settings.basemap]) settings.basemap = "leaf";   // a basemap that was removed falls back to Satellite
+  const b = settings.basemap, show = {"bm-sat": b==="sat", "bm-topo": b==="topo", "bm-leaf": b==="leaf" || b==="hyb", "bm-hyb-contours": b==="hyb", "bm-hyb-roads": b==="hyb", "bm-hyb-labels": b==="hyb"};
   Object.entries(show).forEach(([id, on]) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
   const short = {sat:"Sat", topo:"Topo", hyb:"Hyb", leaf:"Leaf"};
   $("#bmBtn span").textContent = short[settings.basemap] || "Sat";
@@ -1435,7 +1442,35 @@ function endTrack(){
 document.addEventListener("visibilitychange", () => { if (track && document.visibilityState === "visible") keepAwake(); });
 
 /* ================= SHEETS ================= */
-function openSheet(html, opts){ const sh = $("#sheet"); sh.className = "sheet" + (opts && opts.tall ? " tall" : ""); sh.innerHTML = html; $("#sheetWrap").style.display = "flex"; sh.scrollTop = 0; }
+const wideScreen = () => window.matchMedia("(min-width: 900px) and (pointer: fine)").matches;
+function openSheet(html, opts){
+  const sh = $("#sheet"), wrap = $("#sheetWrap"), float = !!(opts && opts.float && wideScreen());
+  sh.className = "sheet" + (opts && opts.tall ? " tall" : ""); sh.innerHTML = html;
+  wrap.classList.toggle("floating", float);
+  sh.style.left = sh.style.top = "";
+  if (float){
+    const pos = LS.get("hm_panel_pos", null) || {x:16, y:70};
+    placePanel(pos.x, pos.y);
+    const head = sh.querySelector(".sheethead"); if (head) head.addEventListener("pointerdown", startPanelDrag);
+  }
+  wrap.style.display = "flex"; sh.scrollTop = 0;
+}
+// Floating panel (wide screens): keep it on screen, drag it by its header, remember where it was left
+function placePanel(x, y){
+  const sh = $("#sheet"), w = sh.offsetWidth || 380;
+  x = Math.max(8, Math.min(x, window.innerWidth - w - 8)); y = Math.max(8, Math.min(y, window.innerHeight - 60));
+  sh.style.left = x + "px"; sh.style.top = y + "px";
+  return {x, y};
+}
+function startPanelDrag(e){
+  if (e.target.closest("button")) return;   // header buttons still work normally
+  const sh = $("#sheet"), r = sh.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+  const head = e.currentTarget;
+  e.preventDefault(); head.setPointerCapture(e.pointerId);
+  const move = ev => placePanel(ev.clientX - dx, ev.clientY - dy);
+  const up = ev => { head.removeEventListener("pointermove", move); head.removeEventListener("pointerup", up); head.removeEventListener("pointercancel", up); LS.set("hm_panel_pos", placePanel(ev.clientX - dx, ev.clientY - dy)); };
+  head.addEventListener("pointermove", move); head.addEventListener("pointerup", up); head.addEventListener("pointercancel", up);
+}
 function closeSheet(){ $("#sheetWrap").style.display = "none"; $("#sheet").innerHTML = ""; }
 $("#sheetWrap").addEventListener("click", e => { if (e.target.id === "sheetWrap"){ if (editing){ clearDraft(); editing = null; } closeSheet(); } });
 
@@ -1557,7 +1592,7 @@ function openLayers(){
     <div class="toggle"><span><i class="swatch" style="border-top-color:#b07a3e;border-top-style:solid"></i>Logging roads <span class="muted">· ${roadCount("logroad")}</span></span><input type="checkbox" id="tLog" ${settings.showLogRoads!==false?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#e8dfc8;border-top-style:solid"></i>Gravel roads <span class="muted">· ${roadCount("gravel")}</span></span><input type="checkbox" id="tGrav" ${settings.showGravel!==false?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border:0;font-style:normal;font-weight:800;font-size:12px;height:auto">Aa</i>Road names</span><input type="checkbox" id="tNames" ${settings.showRoadNames!==false?"checked":""}></div>
-    <p class="muted">In 3D, drag with two fingers to tilt and twist to rotate.</p>`);
+    <p class="muted">In 3D, drag with two fingers to tilt and twist to rotate.</p>`, {float:true});
   $("#bmSeg").addEventListener("click", e => { const b = e.target.closest("button[data-bm]"); if(!b) return; settings.basemap = b.dataset.bm; saveSettings(); applyBasemap(); document.querySelectorAll("#bmSeg button").forEach(x=>x.classList.toggle("sel", x===b)); });
   $("#t3d").addEventListener("change", e => set3D(e.target.checked));
   $("#tTer").addEventListener("change", e => { settings.showTerrain = e.target.checked; saveSettings(); syncTerrainUi(); applyTerrain(); });
@@ -1997,7 +2032,7 @@ const guardTrack = fn => () => { if (track){ toast("Stop or save your track firs
 $("#syncChip").addEventListener("click", guardTrack(openSettings));
 $("#setupBtn").addEventListener("click", guardTrack(openSettings));
 $("#layersBtn").addEventListener("click", guardTrack(openLayers));
-$("#bmBtn").addEventListener("click", () => { const order = ["sat","topo","hyb","leaf"]; settings.basemap = order[(order.indexOf(settings.basemap)+1) % order.length]; saveSettings(); applyBasemap(); toast(BASEMAPS[settings.basemap].label); });
+$("#bmBtn").addEventListener("click", () => { const order = ["leaf","sat","topo","hyb"]; settings.basemap = order[(order.indexOf(settings.basemap)+1) % order.length]; saveSettings(); applyBasemap(); toast(BASEMAPS[settings.basemap].label); });
 $("#dBtn").addEventListener("click", () => set3D(!is3D));
 $("#locBtn").addEventListener("click", () => { try { geo.trigger(); } catch(e){ toast("Location not available"); } });
 
@@ -2076,7 +2111,7 @@ document.addEventListener("click", async e => {
     case "exp-gpx": exportGPX(); break;
     case "exp-json": exportGeoJSON(); break;
     case "import": $("#importFile").click(); break;
-    case "home": closeSheet(); goHome(); break;
+    case "home": if (!$("#sheetWrap").classList.contains("floating")) closeSheet(); goHome(); break;   // a floating panel stays open
     case "set-save": {
       settings.name = $("#sName").value.trim();
       if ($("#sGroup") && $("#sGroup").value.trim()){ activeGroup().label = $("#sGroup").value.trim(); saveGroups(); setTitle(activeGroup().label); }
