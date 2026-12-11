@@ -70,6 +70,7 @@
   #actionbar{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:7;display:none;background:rgba(24,32,26,.96);border:1px solid var(--line);border-radius:14px;padding:10px;gap:8px;flex-wrap:wrap;align-items:center}
   #actionbar .msg{flex:1 1 100%;font-size:14px;color:var(--muted)}
   #actionbar .msg b{color:var(--text)}
+  #actionbar .mseg{flex:1 1 100%}
   #crosshair{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:4;display:none;pointer-events:none}
   #crosshair:before,#crosshair:after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1px #000}
   #crosshair:before{left:21px;top:0;width:2px;height:44px}
@@ -434,6 +435,9 @@ setTitle(groupCount() > 1 ? activeGroup().label : "RoCo Hunt");
 function toast(msg, ms=2600){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none", ms); }
 function haversine(a, b){ const R=6371008.8, r=Math.PI/180; const dLat=(b[1]-a[1])*r, dLon=(b[0]-a[0])*r; const x=Math.sin(dLat/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
 function pathLen(c){ let d=0; for(let i=1;i<c.length;i++) d+=haversine(c[i-1],c[i]); return d; }
+// Area of a lon/lat ring on the earth (m²) — spherical excess method, accurate to well under 1% at property scale
+function ringArea(c){ const R=6371008.8, r=Math.PI/180; let a=0; for(let i=0;i<c.length;i++){ const p=c[i], q=c[(i+1)%c.length]; a += (q[0]-p[0])*r * (2 + Math.sin(p[1]*r) + Math.sin(q[1]*r)); } return Math.abs(a*R*R/2); }
+function fmtArea(m2){ const ac = m2/4046.8564224, ft2 = m2*10.7639104; if (ac < 0.1) return Math.round(ft2).toLocaleString()+" sq ft"; return (ac < 10 ? ac.toFixed(2) : ac < 100 ? ac.toFixed(1) : Math.round(ac).toLocaleString())+" acres"; }
 function fmtDist(m){ const yd=m*1.09361; if (yd < 440) return Math.round(yd)+" yd ("+Math.round(m*3.28084)+" ft)"; return (m/1609.344).toFixed(2)+" mi"; }
 function fmtDate(ms){ try{ return new Date(ms).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}); }catch(e){ return ""; } }
 function bearing(a,b){ const r=Math.PI/180; const y=Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r); const x=Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r); const deg=(Math.atan2(y,x)/r+360)%360; const dirs=["N","NE","E","SE","S","SW","W","NW"]; return dirs[Math.round(deg/45)%8]; }
@@ -534,6 +538,7 @@ map.on("load", () => {
     paint:{"text-color":"#ffffff", "text-halo-color":"#000000", "text-halo-width":1.3}});
   map.addLayer({id:"lines-hit", type:"line", source:"lines", paint:{"line-color":"#000","line-opacity":0.01,"line-width":22}});
 
+  map.addLayer({id:"draft-fill", type:"fill", source:"draft", filter:["==",["geometry-type"],"Polygon"], paint:{"fill-color":"#ff8a1f","fill-opacity":0.22}});
   map.addLayer({id:"draft-line", type:"line", source:"draft", filter:["==",["geometry-type"],"LineString"], paint:{"line-color":"#fff","line-width":2.5,"line-dasharray":[1.5,1]}});
   map.addLayer({id:"draft-pts", type:"circle", source:"draft", filter:["==",["geometry-type"],"Point"], paint:{"circle-radius":6,"circle-color":"#ff8a1f","circle-stroke-color":"#fff","circle-stroke-width":2}});
 
@@ -1358,6 +1363,7 @@ map.on("click", e => {
 let mode = null;          // null | pin | line | measure | track | extend
 let extendTarget = null, extendAtStart = false;   // the line being extended, and which end
 let draft = [];
+let measureKind = LS.get("hm_measure_kind", "dist");   // "dist" | "area" (remembered per phone)
 function setMode(m){
   mode = m; draft = (m === "track" && track) ? track.pts : []; updateDraft();
   document.body.classList.toggle("moding", !!m);
@@ -1374,6 +1380,10 @@ function updateDraft(){
     const c = extendTarget.coords;
     const join = extendAtStart ? [c[0]].concat(draft) : [c[c.length - 1]].concat(draft);
     feats.push({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:join}});
+  } else if (mode === "measure" && measureKind === "area" && draft.length > 2){
+    const ring = draft.concat([draft[0]]);
+    feats.push({type:"Feature", properties:{}, geometry:{type:"Polygon", coordinates:[ring]}});
+    feats.push({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:ring}});
   } else if (draft.length > 1) feats.push({type:"Feature", properties:{}, geometry:{type:"LineString", coordinates:draft}});
   map.getSource("draft").setData({type:"FeatureCollection", features:feats});
   renderActionBar();
@@ -1400,8 +1410,15 @@ function renderActionBar(){
     bar.innerHTML = `<div class="msg">🔴 <b>Recording</b> · <b>${len}</b> · ${dur} · ${draft.length} pts<br>Keep the screen on and this app open while walking.</div>
       <button class="btn primary" data-act="track-stop">Stop &amp; save</button><button class="btn danger" data-act="track-discard">Discard</button><button class="btn" data-act="track-center">Center</button>`;
   } else if (mode === "measure"){
-    bar.innerHTML = `<div class="msg">Tap points to measure · <b>${len}</b>${myPos && draft.length===1 ? " · from you: <b>"+fmtDist(haversine(myPos, draft[0]))+"</b>" : ""}</div>
-      <button class="btn" data-act="undo">Undo</button><button class="btn" data-act="clear">Clear</button><button class="btn primary" data-act="cancel">Done</button>`;
+    const area = measureKind === "area";
+    const seg = `<div class="seg mseg"><button data-act="m-kind" data-k="dist" class="${area ? "" : "sel"}">Distance</button><button data-act="m-kind" data-k="area" class="${area ? "sel" : ""}">Area</button></div>`;
+    const msg = !area
+      ? `Tap points to measure · <b>${len}</b>${myPos && draft.length===1 ? " · from you: <b>"+fmtDist(haversine(myPos, draft[0]))+"</b>" : ""}`
+      : draft.length < 3
+        ? `Tap around the edge of the area · <b>${draft.length}</b> of 3+ points`
+        : `Area <b>${fmtArea(ringArea(draft))}</b> · around the edge <b>${fmtDist(pathLen(draft.concat([draft[0]])))}</b> · ${draft.length} pts`;
+    bar.innerHTML = `${seg}<div class="msg">${msg}</div>
+      <button class="btn" data-act="undo" ${draft.length ? "" : "disabled"}>Undo last point</button><button class="btn" data-act="clear">Clear</button><button class="btn primary" data-act="cancel">Done</button>`;
   }
 }
 
@@ -2127,6 +2144,7 @@ document.addEventListener("click", async e => {
     }
     case "undo": draft.pop(); updateDraft(); break;
     case "clear": draft = []; updateDraft(); break;
+    case "m-kind": measureKind = el.dataset.k; LS.set("hm_measure_kind", measureKind); updateDraft(); break;
     case "pin-here": { const c = map.getCenter(); const m = {id:uid(), kind:"point", type:"stand", coords:[c.lng, c.lat]}; setMode(null); openMarkForm(m); break; }
     case "pin-gps": {
       if (!navigator.geolocation){ toast("GPS not available"); break; }
