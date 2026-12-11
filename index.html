@@ -1547,14 +1547,10 @@ function openMarksList(filter){
       const sub = [m.private ? "🔒 Private" : "", t.label, markVisible(m) ? "" : "hidden on map", np ? "📷 " + np : "", m.kind==="line" ? fmtDist(pathLen(m.coords)) : (myPos ? fmtDist(haversine(myPos, m.coords))+" away" : ""), m.private ? "" : m.by].filter(Boolean).join(" · ");
       return `<div class="list-item" data-act="goto" data-id="${esc(m.id)}"><div class="e">${typeIcon(t, 30)}</div><div class="t"><div>${esc(m.name || t.label)}</div><div>${esc(sub)}</div></div><div>›</div></div>`;
     }).join("") + (!filter && hiddenN ? `<p class="muted" style="margin:8px 2px">${hiddenN} more hidden by Layers — pick “Hidden by Layers” above to see them.</p>` : "") : `<p class="muted">No marks yet. Use 📍 Pin or 〰️ Line to add stands, cameras, trails and roads.</p>`}</div>
-    <h3>Backup &amp; trade files</h3>
-    ${nPriv ? `<p class="muted">🔒 Your ${nPriv} private mark${nPriv===1?"":"s"} exist only on this phone. Export GeoJSON now and then to back them up — it keeps the private setting when imported.</p>` : ""}
-    <div class="row"><button class="btn" data-act="exp-gpx">Export GPX</button><button class="btn" data-act="exp-json">Export GeoJSON</button></div>
-    <div class="row"><button class="btn" data-act="import">Import GPX / GeoJSON</button></div>
-    <input type="file" id="importFile" accept=".gpx,.geojson,.json,application/gpx+xml,application/json" style="display:none">
+    ${backupSectionHtml(nPriv)}
     <div class="row"><button class="btn" data-act="sheet-cancel">Close</button></div>`);
   $("#mFilter").addEventListener("change", e => openMarksList(e.target.value));
-  $("#importFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) importFile(f); });
+  $("#restoreFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) previewRestore(f); });
 }
 function gotoMark(id){
   const m = getMark(id); if (!m) return; closeSheet(); if (popup) popup.remove();
@@ -1691,54 +1687,119 @@ function openSettings(){
     <div class="row"><button class="btn" data-act="sheet-cancel">Close</button></div>`);
 }
 
-/* ================= IMPORT / EXPORT ================= */
+/* ================= PRIVATE MARKS: BACK UP & RESTORE ================= */
+// Shared marks are kept by the group's sync project + the weekly repo backup. Private marks live
+// only on this phone, so these files hold just this group's private marks.
+const BK_KIND = "roco-hunt-private-backup";
+const bkKey = () => "hm_pbk_" + groups.active;                 // when this phone last saved a backup (per group)
+const lastBackup = () => LS.get(bkKey(), 0) || 0;
+const daysSince = t => Math.floor((Date.now() - t) / 86400000);
+const backupDue = () => Object.keys(privateMarks).length > 0 && (!lastBackup() || daysSince(lastBackup()) >= 30);
+function backupSectionHtml(nPriv){
+  const last = lastBackup();
+  const when = !last ? "never" : daysSince(last) === 0 ? "today" : daysSince(last) === 1 ? "yesterday" : daysSince(last) + " days ago";
+  return `<h3>Back up &amp; restore</h3>
+    <p class="muted">Shared marks are backed up for the group automatically. Your <b>private</b> marks are only on this phone — save a backup now and then so you don't lose them if the phone is lost or reset.</p>
+    ${nPriv ? `<p class="muted" style="${backupDue() ? "color:#ffb366" : ""}">🔒 ${nPriv} private mark${nPriv===1?"":"s"} · last backup: <b>${when}</b>${backupDue() ? " — time for a new one" : ""}</p>` : ""}
+    <div class="row"><button class="btn${backupDue() ? " primary" : ""}" data-act="pbk-save">Back up my private marks</button><button class="btn" data-act="pbk-restore">Restore my private marks</button></div>
+    <input type="file" id="restoreFile" accept=".json,.geojson,application/json,application/geo+json" style="display:none">`;
+}
 function download(name, text, mime){
   const blob = new Blob([text], {type:mime});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
-function exportGeoJSON(){
-  const fc = {type:"FeatureCollection", features: liveMarks().map(m => ({type:"Feature",
-    properties:{id:m.id, kind:m.kind, type:m.type, name:m.name||"", notes:m.notes||"", by:m.by||"", created:m.created||null, updated:m.updated||null, private:!!m.private},
-    geometry: m.kind==="point" ? {type:"Point", coordinates:m.coords} : {type:"LineString", coordinates:m.coords}}))};
-  download("hunt-marks-"+new Date().toISOString().slice(0,10)+".geojson", JSON.stringify(fc, null, 1), "application/geo+json");
+const fileSafe = s => String(s || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "group";
+function backupPrivate(){
+  const list = Object.values(privateMarks);
+  if (!list.length){ toast("You have no private marks to back up"); return; }
+  const fc = {type:"FeatureCollection",
+    roco:{kind:BK_KIND, v:1, group:normUrl(settings.url), groupName:activeGroup().label, made:Date.now(), by:settings.name || ""},
+    features: list.map(m => ({type:"Feature",
+      properties:{id:m.id, kind:m.kind, type:m.type, name:m.name||"", notes:m.notes||"", by:m.by||"", created:m.created||null, updated:m.updated||null, private:true},
+      geometry: m.kind==="point" ? {type:"Point", coordinates:m.coords} : {type:"LineString", coordinates:m.coords}}))};
+  const day = new Date().toISOString().slice(0,10);
+  const fname = "RoCo-Hunt-private-marks-" + fileSafe(activeGroup().label) + "-" + day + ".json";
+  download(fname, JSON.stringify(fc, null, 1), "application/json");
+  LS.set(bkKey(), Date.now());
+  openSheet(`<h2>Backup saved</h2>
+    <p><b>${list.length}</b> private mark${list.length===1?"":"s"} saved to <b>${esc(fname)}</b>.</p>
+    <p class="muted"><b>iPhone:</b> if asked, tap <b>Download</b>. The file goes to the <b>Files</b> app → <b>Downloads</b>.<br>
+    <b>Android:</b> the file goes to <b>Downloads</b> (Files app).<br>
+    <b>Computer:</b> your Downloads folder.</p>
+    <p class="muted">Tip: email it to yourself or put it in cloud storage, so it's safe even if this phone is lost.</p>
+    <div class="row"><button class="btn primary" data-act="sheet-cancel">Done</button></div>`);
 }
-function exportGPX(){
-  const x = s => esc(s);
-  const pts = liveMarks().filter(m=>m.kind==="point").map(m => `<wpt lat="${m.coords[1]}" lon="${m.coords[0]}"><name>${x(m.name || typeInfo(m.type).label)}</name><desc>${x(m.notes||"")}</desc><type>${x(typeInfo(m.type).label)}</type></wpt>`).join("\n");
-  const trks = liveMarks().filter(m=>m.kind==="line").map(m => `<trk><name>${x(m.name || typeInfo(m.type).label)}</name><desc>${x(m.notes||"")}</desc><type>${x(typeInfo(m.type).label)}</type><trkseg>${m.coords.map(c=>`<trkpt lat="${c[1]}" lon="${c[0]}"/>`).join("")}</trkseg></trk>`).join("\n");
-  download("hunt-marks-"+new Date().toISOString().slice(0,10)+".gpx", `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="RoCo Hunt" xmlns="http://www.topografix.com/GPX/1/1">\n${pts}\n${trks}\n</gpx>`, "application/gpx+xml");
+let pendingRestore = null;
+async function previewRestore(file){
+  let j;
+  try { j = JSON.parse(await file.text()); } catch(e){ restoreProblem("That file isn't a RoCo Hunt backup. Choose the file named “RoCo-Hunt-private-marks-…”."); return; }
+  const meta = j && j.roco;
+  const older = !(meta && meta.kind === BK_KIND);
+  if (!j || !Array.isArray(j.features)){ restoreProblem("That file isn't a RoCo Hunt backup. Choose the file named “RoCo-Hunt-private-marks-…”."); return; }
+  if (!older && meta.group && settings.url && normUrl(meta.group) !== normUrl(settings.url)){
+    restoreProblem(`This backup is from <b>${esc(meta.groupName || "another group")}</b>, but you're in <b>${esc(activeGroup().label)}</b>. Switch to that group in Settings, then restore it there.`); return;
+  }
+  // Older "Export GeoJSON" files hold shared marks too: only their private marks are used
+  const incoming = [];
+  j.features.forEach(f => {
+    const p = f && f.properties || {}, g = f && f.geometry || {};
+    if (older && p.private !== true) return;
+    const kind = g.type === "Point" ? "point" : g.type === "LineString" ? "line" : null;
+    if (!kind || !Array.isArray(g.coordinates)) return;
+    const types = kind === "point" ? POINT_TYPES : LINE_TYPES;
+    incoming.push({id: p.id ? String(p.id) : uid(), kind, private:true,
+      type: types.some(t => t.id === p.type) ? p.type : (kind === "point" ? "other" : "lineother"),
+      name: p.name || "", notes: p.notes || "", by: p.by || "", created: p.created || null, updated: +p.updated || 0,
+      coords: kind === "point" ? g.coordinates.slice(0,2) : g.coordinates.map(c => c.slice(0,2))});
+  });
+  const plan = {add:[], update:[], same:0, shared:0};
+  incoming.forEach(m => {
+    if (marks[m.id] && !marks[m.id].deleted){ plan.shared++; return; }      // now a shared mark: leave it alone
+    const cur = privateMarks[m.id];
+    if (!cur) plan.add.push(m);
+    else if (m.updated > (cur.updated || 0)) plan.update.push(m);
+    else plan.same++;
+  });
+  if (!incoming.length){ restoreProblem(older ? "That file has no private marks in it." : "That backup is empty."); return; }
+  pendingRestore = plan;
+  const made = meta && meta.made ? new Date(meta.made).toLocaleDateString() : null;
+  const line = (n, txt) => n ? `<li><b>${n}</b> ${txt}</li>` : "";
+  const changes = plan.add.length + plan.update.length;
+  openSheet(`<h2>Restore private marks</h2>
+    <p class="muted">${older ? "Older backup file" : "Backup from <b>" + esc(meta.groupName || activeGroup().label) + "</b>"}${made ? ", saved " + made : ""} · ${incoming.length} private mark${incoming.length===1?"":"s"}</p>
+    <ul style="margin:8px 0 8px 18px;padding:0">
+      ${line(plan.add.length, "will be added" + (plan.add.length ? " <span class='muted'>(includes any you deleted after this backup)</span>" : ""))}
+      ${line(plan.update.length, "will be updated (the backup copy is newer)")}
+      ${line(plan.same, "already here and up to date — no change")}
+      ${line(plan.shared, "skipped — now shared with the group")}
+    </ul>
+    <p class="muted">Restored marks stay private. Newer edits on this phone are never replaced by older copies.</p>
+    <div class="row">${changes ? `<button class="btn" data-act="sheet-cancel">Cancel</button><button class="btn primary" data-act="pbk-apply">Restore ${changes} mark${changes===1?"":"s"}</button>` : `<button class="btn primary" data-act="sheet-cancel">Nothing to restore — close</button>`}</div>`);
 }
-function guessType(label, kind){
-  const s = String(label||"").toLowerCase();
-  const list = kind === "point" ? POINT_TYPES : LINE_TYPES;
-  const hit = list.find(t => s.includes(t.id) || s.includes(t.label.toLowerCase()));
-  return hit ? hit.id : (kind === "point" ? "other" : "lineother");
+function restoreProblem(html){
+  pendingRestore = null;
+  openSheet(`<h2>Can't restore that file</h2><p>${html}</p><div class="row"><button class="btn primary" data-act="sheet-cancel">OK</button></div>`);
 }
-async function importFile(file){
-  const text = await file.text(); let n = 0;
-  const add = m => { if (!m.coords) return; if (!m.id || getMark(m.id)) m.id = uid(); m.created = m.created || Date.now(); upsertMark(m); n++; };
-  try {
-    if (/\.gpx$/i.test(file.name) || text.trim().startsWith("<")){
-      const doc = new DOMParser().parseFromString(text, "application/xml");
-      const g = (el, tag) => { const t = el.getElementsByTagName(tag)[0]; return t ? t.textContent : ""; };
-      [...doc.getElementsByTagName("wpt")].forEach(w => add({kind:"point", type:guessType(g(w,"type")+" "+g(w,"sym")+" "+g(w,"name"),"point"), name:g(w,"name"), notes:g(w,"desc"), coords:[+w.getAttribute("lon"), +w.getAttribute("lat")]}));
-      [...doc.getElementsByTagName("trk"), ...doc.getElementsByTagName("rte")].forEach(t => {
-        const pts = [...t.getElementsByTagName("trkpt"), ...t.getElementsByTagName("rtept")].map(p => [+p.getAttribute("lon"), +p.getAttribute("lat")]);
-        if (pts.length > 1) add({kind:"line", type:guessType(g(t,"type")+" "+g(t,"name"),"line"), name:g(t,"name"), notes:g(t,"desc"), coords:pts});
-      });
-    } else {
-      const j = JSON.parse(text);
-      (j.features || []).forEach(f => {
-        const p = f.properties || {}, geom = f.geometry || {};
-        const priv = p.private === true;
-        if (geom.type === "Point") add({id:p.id, private:priv, kind:"point", type:POINT_TYPES.some(t=>t.id===p.type) ? p.type : guessType(p.type||p.name,"point"), name:p.name||"", notes:p.notes||p.description||"", by:p.by||"", created:p.created, coords:geom.coordinates.slice(0,2)});
-        else if (geom.type === "LineString") add({id:p.id, private:priv, kind:"line", type:LINE_TYPES.some(t=>t.id===p.type) ? p.type : guessType(p.type||p.name,"line"), name:p.name||"", notes:p.notes||p.description||"", by:p.by||"", created:p.created, coords:geom.coordinates.map(c=>c.slice(0,2))});
-      });
-    }
-    closeSheet(); toast("Imported " + n + " mark" + (n===1?"":"s"));
-  } catch(e){ toast("Couldn't read that file"); console.warn(e); }
+function applyRestore(){
+  const plan = pendingRestore; pendingRestore = null;
+  if (!plan) return;
+  [...plan.add, ...plan.update].forEach(m => {
+    if (!m.updated) m.updated = Date.now();
+    privateMarks[m.id] = m;                     // written straight to this phone's private store: never synced, never touches shared marks
+  });
+  savePrivate(); renderMarks(); closeSheet();
+  const n = plan.add.length + plan.update.length;
+  toast("Restored " + n + " private mark" + (n===1?"":"s"));
 }
+// A gentle nudge (at most once a week) when private marks haven't been backed up in 30+ days
+setTimeout(() => {
+  if (!backupDue()) return;
+  const k = "hm_pbk_nag_" + groups.active;
+  if (Date.now() - (LS.get(k, 0) || 0) < 7 * 86400000) return;
+  LS.set(k, Date.now());
+  toast("🔒 Time to back up your private marks — Marks → Back up", 6000);
+}, 6000);
 
 // fetch with a time limit, so a request frozen while the app was in the background can't hang sync forever
 async function fetchT(url, opts, ms = 20000){
@@ -2110,9 +2171,9 @@ document.addEventListener("click", async e => {
       if (el.dataset.confirm !== "1"){ el.dataset.confirm = "1"; el.textContent = "Tap again to delete"; break; }
       if (popup) popup.remove(); closeSheet(); deleteMark(id); toast("Deleted"); break;
     case "goto": gotoMark(id); break;
-    case "exp-gpx": exportGPX(); break;
-    case "exp-json": exportGeoJSON(); break;
-    case "import": $("#importFile").click(); break;
+    case "pbk-save": backupPrivate(); break;
+    case "pbk-restore": $("#restoreFile").click(); break;
+    case "pbk-apply": applyRestore(); break;
     case "home": if (!$("#sheetWrap").classList.contains("floating")) closeSheet(); goHome(); break;   // a floating panel stays open
     case "set-save": {
       settings.name = $("#sName").value.trim();
