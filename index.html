@@ -81,6 +81,8 @@
   .sheet-wrap.floating{background:none;pointer-events:none}
   .sheet-wrap.floating .sheet{pointer-events:auto;position:absolute;width:380px;max-width:calc(100vw - 24px);max-height:calc(100vh - 90px);border-radius:14px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.5);padding-bottom:16px}
   .sheet-wrap.floating .sheethead{cursor:move;user-select:none;touch-action:none}
+  .sheet-wrap.floating .sheet{resize:both;min-width:300px;min-height:180px}
+  @media (min-width:900px) and (pointer:fine){ #actionbar{left:50%;right:auto;transform:translateX(-50%);width:min(480px, calc(100vw - 16px))} }
   #bmSeg{gap:1px;background:var(--line)}
   #bmSeg button:not(.sel){background:var(--panel)}
   .actbar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--panel);margin:14px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(env(safe-area-inset-bottom) + 12px);border-top:1px solid var(--line);z-index:2}
@@ -1466,13 +1468,24 @@ function openSheet(html, opts){
   const sh = $("#sheet"), wrap = $("#sheetWrap"), float = !!(opts && opts.float && wideScreen());
   sh.className = "sheet" + (opts && opts.tall ? " tall" : ""); sh.innerHTML = html;
   wrap.classList.toggle("floating", float);
-  sh.style.left = sh.style.top = "";
+  sh.style.left = sh.style.top = sh.style.width = sh.style.height = "";
   if (float){
+    const size = LS.get("hm_panel_size", null);         // user-resized size (drag the bottom-right corner)
+    if (size){ sh.style.width = Math.min(size.w, window.innerWidth - 24) + "px"; if (size.h) sh.style.height = Math.min(size.h, window.innerHeight - 90) + "px"; }
     const pos = LS.get("hm_panel_pos", null) || {x:16, y:70};
     placePanel(pos.x, pos.y);
     const head = sh.querySelector(".sheethead"); if (head) head.addEventListener("pointerdown", startPanelDrag);
   }
   wrap.style.display = "flex"; sh.scrollTop = 0;
+}
+// Remember the floating panel's size once the user drags its corner (the browser then sets an inline size)
+if (window.ResizeObserver){
+  let rzT = null;
+  new ResizeObserver(() => {
+    const sh = $("#sheet"), wrap = $("#sheetWrap");
+    if (!wrap.classList.contains("floating") || wrap.style.display === "none" || !(sh.style.width || sh.style.height)) return;
+    clearTimeout(rzT); rzT = setTimeout(() => LS.set("hm_panel_size", {w: sh.offsetWidth, h: sh.offsetHeight}), 300);
+  }).observe($("#sheet"));
 }
 // Floating panel (wide screens): keep it on screen, drag it by its header, remember where it was left
 function placePanel(x, y){
