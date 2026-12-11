@@ -447,6 +447,8 @@ const BASEMAPS = {
   topo: {label:"Topo", src:"topo"},
   hyb:  {label:"Hybrid (leaf-off + contours)", src:"hyb"}
 };
+const startBm = BASEMAPS[settings.basemap] ? settings.basemap : "leaf";   // start on the chosen basemap so others never flash or download
+const bmStart = ids => ids.includes(startBm) ? "visible" : "none";
 const map = new maplibregl.Map({
   container: "map",
   bounds: settings.homeBounds || CFG.countyBounds,
@@ -468,12 +470,12 @@ const map = new maplibregl.Map({
     },
     layers: [
       {id:"bg", type:"background", paint:{"background-color":"#1c241e"}},
-      {id:"bm-sat", type:"raster", source:"sat", layout:{visibility:"visible"}},
-      {id:"bm-topo", type:"raster", source:"topo", layout:{visibility:"none"}},
-      {id:"bm-leaf", type:"raster", source:"leaf", layout:{visibility:"none"}},
-      {id:"bm-hyb-contours", type:"raster", source:"hybContours", layout:{visibility:"none"}, paint:{"raster-opacity":0.85}},
-      {id:"bm-hyb-roads", type:"raster", source:"hybRoads", layout:{visibility:"none"}},
-      {id:"bm-hyb-labels", type:"raster", source:"hybLabels", layout:{visibility:"none"}}
+      {id:"bm-sat", type:"raster", source:"sat", layout:{visibility:bmStart(["sat"])}},
+      {id:"bm-topo", type:"raster", source:"topo", layout:{visibility:bmStart(["topo"])}},
+      {id:"bm-leaf", type:"raster", source:"leaf", layout:{visibility:bmStart(["leaf","hyb"])}},
+      {id:"bm-hyb-contours", type:"raster", source:"hybContours", layout:{visibility:bmStart(["hyb"])}, paint:{"raster-opacity":0.85}},
+      {id:"bm-hyb-roads", type:"raster", source:"hybRoads", layout:{visibility:bmStart(["hyb"])}},
+      {id:"bm-hyb-labels", type:"raster", source:"hybLabels", layout:{visibility:bmStart(["hyb"])}}
     ]
   }
 });
