@@ -264,8 +264,8 @@ const POINT_TYPES = [
   {id:"bedding", e:"🛏️", label:"Bedding", color:"#8a3b2a", icon:"other", retired:true}
 ];
 const LINE_TYPES = [
-  {id:"logroad", e:"🟫", label:"Logging road", color:"#b07a3e", dash:false},
-  {id:"gravel", e:"⬜", label:"Gravel road", color:"#e8dfc8", dash:false},
+  {id:"logroad", e:"🟫", label:"Logging road", color:"#c9a86a", dash:false},
+  {id:"gravel", e:"⬜", label:"Gravel road", color:"#e8dcc0", dash:false},
   {id:"trail", e:"🦌", label:"Deer trail", color:"#e8a25a", dash:"dot"},
   {id:"access", e:"🥾", label:"Access route", color:"#8fc9ff", dash:true},
   {id:"boundary", e:"🚩", label:"Line/flagging", color:"#ff6fa8", dash:false},
@@ -524,20 +524,21 @@ map.on("load", () => {
   const dashIds = LINE_TYPES.filter(t=>t.dash === true).map(t=>t.id);
   const dotIds = LINE_TYPES.filter(t=>t.dash === "dot").map(t=>t.id);
   // Roads a little wider than scouting lines; all thinner than before
-  const coreW = ["interpolate",["linear"],["zoom"], 12, ["match",["get","type"],"gravel",1.6,"logroad",1.4,1.4], 16, ["match",["get","type"],"gravel",3.2,"logroad",2.6,2.4]];
-  const caseW = ["interpolate",["linear"],["zoom"], 12, ["match",["get","type"],"gravel",3.2,"logroad",3,2.8], 16, ["match",["get","type"],"gravel",5,"logroad",4.4,4]];
+  // Roads: dark see-through outline with a thin center line; logging roads about 90% of gravel's width
+  const coreW = ["interpolate",["linear"],["zoom"], 12, ["match",["get","type"],"gravel",1.4,"logroad",1.25,1.4], 16, ["match",["get","type"],"gravel",2.5,"logroad",2.25,2.4], 18, ["match",["get","type"],"gravel",3.1,"logroad",2.8,3]];
+  const caseW = ["interpolate",["linear"],["zoom"], 12, ["match",["get","type"],"gravel",3.3,"logroad",3,2.8], 16, ["match",["get","type"],"gravel",5.8,"logroad",5.2,4], 18, ["match",["get","type"],"gravel",7.2,"logroad",6.4,5]];
   const notDraft = ["!=", ["get","draft"], true];
   map.addLayer({id:"pulse-line", type:"line", source:"pulse", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":"#ff8a1f","line-blur":4,"line-opacity":0,"line-width":["interpolate",["linear"],["zoom"],12,12,16,22]}});
-  map.addLayer({id:"lines-casing", type:"line", source:"lines", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":["match",["get","type"],"gravel","#2b2418","logroad","#1e150b","#000"],"line-opacity":["match",["get","type"],"gravel",0.6,"logroad",0.6,0.35],"line-width":caseW}});
+  map.addLayer({id:"lines-casing", type:"line", source:"lines", layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":["match",["get","type"],"gravel","#141a14","logroad","#141a14","#000"],"line-opacity":["match",["get","type"],"gravel",0.72,"logroad",0.72,"trail",0,0.35],"line-width":caseW}});
   map.addLayer({id:"lines-solid", type:"line", source:"lines", filter:["all", ["!", ["in", ["get","type"], ["literal", dashIds.concat(dotIds)]]], notDraft], layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":colorExpr,"line-width":coreW}});
   map.addLayer({id:"lines-dash", type:"line", source:"lines", filter:["any", ["in", ["get","type"], ["literal", dashIds]], ["==", ["get","draft"], true]], layout:{"line-join":"round"}, paint:{"line-opacity":["case", ["==", ["get","draft"], true], 0.8, 1], "line-color":colorExpr,"line-width":coreW,"line-dasharray":[2.2,1.8]}});
   map.addLayer({id:"lines-dot", type:"line", source:"lines", filter:["all", ["in", ["get","type"], ["literal", dotIds]], notDraft], layout:{"line-cap":"round","line-join":"round"}, paint:{"line-color":colorExpr,"line-width":coreW,"line-dasharray":[0,2]}});
   // Road names along logging and gravel roads (zoomed in)
   map.addLayer({id:"road-names", type:"symbol", source:"lines", minzoom:14,
     filter:["all", ["in", ["get","type"], ["literal", ROAD_TYPES]], ["!=", ["get","name"], ""]],
-    layout:{"symbol-placement":"line", "text-field":["get","name"], "text-font":["Noto Sans Bold"], "text-size":12, "text-offset":[0,-0.9], "text-max-angle":45,
+    layout:{"symbol-placement":"line", "text-field":["get","name"], "text-font":["Noto Sans Bold"], "text-size":12, "text-letter-spacing":0.04, "text-offset":[0,-0.9], "text-max-angle":45,
       "visibility": settings.showRoadNames === false ? "none" : "visible"},
-    paint:{"text-color":"#ffffff", "text-halo-color":"#000000", "text-halo-width":1.3}});
+    paint:{"text-color":"#f2ede2", "text-halo-color":"rgba(20,26,20,0.85)", "text-halo-width":1.5, "text-halo-blur":0.5}});
   map.addLayer({id:"lines-hit", type:"line", source:"lines", paint:{"line-color":"#000","line-opacity":0.01,"line-width":22}});
 
   map.addLayer({id:"draft-fill", type:"fill", source:"draft", filter:["==",["geometry-type"],"Polygon"], paint:{"fill-color":"#ff8a1f","fill-opacity":0.22}});
@@ -1617,8 +1618,8 @@ function openLayers(){
     <p class="muted">▾ shows the seasons (July 1 – June 30). These choices only change this phone.</p>
     <div class="row"><button class="btn small" data-act="lg-all">Show all</button><button class="btn small" data-act="lg-none">Hide all</button></div>
     <h3>Roads</h3>
-    <div class="toggle"><span><i class="swatch" style="border-top-color:#b07a3e;border-top-style:solid"></i>Logging roads <span class="muted">· ${roadCount("logroad")}</span></span><input type="checkbox" id="tLog" ${settings.showLogRoads!==false?"checked":""}></div>
-    <div class="toggle"><span><i class="swatch" style="border-top-color:#e8dfc8;border-top-style:solid"></i>Gravel roads <span class="muted">· ${roadCount("gravel")}</span></span><input type="checkbox" id="tGrav" ${settings.showGravel!==false?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#c9a86a;border-top-style:solid;box-shadow:0 0 0 1.5px rgba(20,26,20,.72)"></i>Logging roads <span class="muted">· ${roadCount("logroad")}</span></span><input type="checkbox" id="tLog" ${settings.showLogRoads!==false?"checked":""}></div>
+    <div class="toggle"><span><i class="swatch" style="border-top-color:#e8dcc0;border-top-style:solid;box-shadow:0 0 0 1.5px rgba(20,26,20,.72)"></i>Gravel roads <span class="muted">· ${roadCount("gravel")}</span></span><input type="checkbox" id="tGrav" ${settings.showGravel!==false?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border:0;font-style:normal;font-weight:800;font-size:12px;height:auto">Aa</i>Road names</span><input type="checkbox" id="tNames" ${settings.showRoadNames!==false?"checked":""}></div>
     <p class="muted">In 3D, drag with two fingers to tilt and twist to rotate.</p>`, {float:true});
   $("#bmSeg").addEventListener("click", e => { const b = e.target.closest("button[data-bm]"); if(!b) return; settings.basemap = b.dataset.bm; saveSettings(); applyBasemap(); document.querySelectorAll("#bmSeg button").forEach(x=>x.classList.toggle("sel", x===b)); });
