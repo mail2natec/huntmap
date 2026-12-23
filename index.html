@@ -657,6 +657,7 @@ async function loadOurs(flyHome){
       const nb = b.toArray();
       const first = !settings.homeBounds;
       settings.homeBounds = nb; saveSettings();
+      if (first) loadWeather(false);
       if (first || flyHome) map.fitBounds(nb, {padding:40});
     }
   } catch(e){
@@ -2020,7 +2021,15 @@ function wxSpot(){
   if (b && b[0] && b[1]) return [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2];
   const c = map.getCenter(); return [c.lng, c.lat];
 }
-let wx = LS.get("hm_wx", null);
+// Each group keeps its own saved forecast (switching groups reloads the app, so the key is fixed until then)
+const WX_KEY = "hm_wx_" + groups.active;
+let wx = LS.get(WX_KEY, null);
+(function adoptOldForecast(){   // before Dec 23, 2026 all groups shared one saved copy: keep it only if it is for this group's land
+  const old = LS.get("hm_wx", null); if (!old) return;
+  const b = settings.homeBounds;
+  if (!wx && b && b[0] && b[1] && Math.abs(old.lat - (b[0][1] + b[1][1]) / 2) < 0.03 && Math.abs(old.lng - (b[0][0] + b[1][0]) / 2) < 0.03){ wx = old; LS.set(WX_KEY, wx); }
+  localStorage.removeItem("hm_wx");
+})();
 /* Weather icons: sun, partly cloudy, cloudy, rain, wintry mix, snow, storms (plus a moon for clear hours after dark) */
 const WX_CLOUD = (dy, fill) => `<path transform="translate(0 ${dy})" fill="${fill || "#c3ccd4"}" d="M7 17h10.2a3.8 3.8 0 0 0 .5-7.57A5.6 5.6 0 0 0 7 8.6 4.22 4.22 0 0 0 7 17z"/>`;
 const WX_SUN = (x, y, q) => `<g stroke="#ffc83d" stroke-width="1.9" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a => `<path transform="rotate(${a} ${x} ${y})" d="M${x} ${y - q - 2.4}v-1.9"/>`).join("")}</g><circle cx="${x}" cy="${y}" r="${q}" fill="#ffc83d"/>`;
@@ -2076,7 +2085,7 @@ async function loadWeather(force){
   try {
     const r = await fetchT(WX_URL + "?" + q, {}, 15000);
     if (!r.ok) throw new Error("HTTP " + r.status);
-    wx = {at: Date.now(), lat, lng, data: await r.json()}; LS.set("hm_wx", wx);
+    wx = {at: Date.now(), lat, lng, data: await r.json()}; LS.set(WX_KEY, wx);
   } catch(e){ console.warn("weather", e); }
   renderWxChip();
 }
@@ -2101,18 +2110,18 @@ function openWeather(){
     const t = new Date(h.time[i]);
     rows.push(`<div class="wxRow"><span>${t.toLocaleTimeString([], {hour:"numeric"})}</span><span><span class="wxArrow" style="width:18px;height:18px;vertical-align:middle">${wxArrow(h.wind_direction_10m[i], 11)}</span> ${compass(h.wind_direction_10m[i])} ${Math.round(h.wind_speed_10m[i])} mph</span><span>${wxIcon(wxIconKey(i))}</span><span>${Math.round(h.temperature_2m[i])}°</span><span>${h.precipitation_probability[i] ?? 0}%</span></div>`);
   }
-  const old = now - wx.at > 2 * 3600000;
   const rain = h.precipitation_probability[i0] ?? 0;
   openSheet(`<h2>Weather</h2>
     <div class="wxNow"><span class="wxArrow big">${wxArrow(cur.wind_direction_10m, 26)}</span><div><b>${compass(cur.wind_direction_10m)} ${Math.round(cur.wind_speed_10m)} mph</b> <span class="muted">gusts ${Math.round(cur.wind_gusts_10m)}</span><br><span class="muted">${Math.round(cur.temperature_2m)}°F · ${rain}% precip<br>Blowing toward the ${compass(cur.wind_direction_10m + 180)}</span></div>${wxIcon(wxIconKey(i0))}</div>
     <div class="wxLegal one"><span>Legal shooting hours ${day ? "tomorrow" : "today"}</span><b>${wxTime(start)} – ${wxTime(end)}</b><span class="muted">Sunrise ${wxTime(rise)} · Sunset ${wxTime(set)}</span></div>
     ${rows.join("")}
-    <p class="muted" style="margin:10px 0 0">Open-Meteo forecast · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${old ? " · <b>saved copy, may be out of date</b>" : ""}.</p>
+    <p class="muted" style="margin:10px 0 0">${wxStamp()}.</p>
     <div class="row"><button class="btn" data-act="wx-week">7-day forecast</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
   loadWeather(false);
 }
 /* 7-day list; tap a day for its hours. Same Open-Meteo data, so it also works from the saved copy without signal. */
-const wxStamp = () => `Open-Meteo forecast · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${Date.now() - wx.at > 2 * 3600000 ? " · <b>saved copy, may be out of date</b>" : ""}`;
+const wxElev = () => wx.data.elevation > 0 ? ` for ${(Math.round(wx.data.elevation * 0.328084) * 10).toLocaleString("en-US")} ft` : "";   // meters to feet, nearest 10
+const wxStamp = () => `Open-Meteo forecast${wxElev()} · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${Date.now() - wx.at > 2 * 3600000 ? " · <b>saved copy, may be out of date</b>" : ""}`;
 const wxDate = iso => new Date(iso + "T12:00");
 async function openWeatherWeek(){
   if (!wxHasWeek()){ toast("Getting the 7-day forecast…"); await loadWeather(true); }
@@ -2394,7 +2403,7 @@ document.addEventListener("click", async e => {
     }
     case "grp-remove": {
       if (el.dataset.confirm !== "1"){ el.dataset.confirm = "1"; el.textContent = "Tap again to remove"; break; }
-      localStorage.removeItem("hm_g_" + el.dataset.id); delete groups.list[el.dataset.id]; saveGroups();
+      localStorage.removeItem("hm_g_" + el.dataset.id); localStorage.removeItem("hm_wx_" + el.dataset.id); delete groups.list[el.dataset.id]; saveGroups();
       closeSheet(); toast("Group removed from this phone"); if (groupCount() === 1) setTitle("RoCo Hunt");
       break;
     }
