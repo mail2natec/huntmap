@@ -46,6 +46,12 @@
   .wxLegal b{color:var(--accent)}
   .wxRow{display:grid;grid-template-columns:4.2em 1fr 3em 3em;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
   .wxRow span:nth-child(3),.wxRow span:nth-child(4){text-align:right}
+  .wxDay{display:grid;grid-template-columns:5.9em 1fr 4.6em 3em .9em;white-space:nowrap;align-items:center;width:100%;padding:10px 0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:14px;text-align:left}
+  .wxDay>span:nth-child(3),.wxDay>span:nth-child(4),.wxDay>span:nth-child(5){text-align:right}
+  .wxDay small,.wxHead{color:var(--muted);font-size:12px}
+  .wxHead{border-bottom:1px solid var(--line);padding:0 0 6px}
+  @media (max-width:370px){ .wxDay{grid-template-columns:5.6em 1fr 4.4em 2.8em .8em;font-size:13px} .wxDay small{font-size:11px} }
+  a.btn.wxLink{display:block;text-align:center;text-decoration:none;color:var(--text);margin-top:14px}
   #hint{position:absolute;top:calc(env(safe-area-inset-top) + 52px);left:50%;transform:translateX(-50%);z-index:5;display:none;white-space:nowrap}
   #toolbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(94vw,460px);z-index:6;display:flex;justify-content:space-around;background:rgba(18,24,20,.86);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:6px 4px;box-shadow:0 4px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
   #toolbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:5px 6px;min-width:56px;border-radius:14px}
@@ -2012,16 +2018,17 @@ function wxSpot(){
   const c = map.getCenter(); return [c.lng, c.lat];
 }
 let wx = LS.get("hm_wx", null);
+const wxHasWeek = () => !!(wx && wx.data && wx.data.daily && wx.data.daily.temperature_2m_max);   // copies saved before the 7-day forecast don't
 async function loadWeather(force){
   const [lng, lat] = wxSpot();
   const near = wx && Math.abs(wx.lat - lat) < 0.03 && Math.abs(wx.lng - lng) < 0.03;
-  if (!force && near && Date.now() - wx.at < 30 * 60000){ renderWxChip(); return; }
+  if (!force && near && wxHasWeek() && Date.now() - wx.at < 30 * 60000){ renderWxChip(); return; }
   if (!navigator.onLine){ renderWxChip(); return; }
   const q = new URLSearchParams({latitude: lat.toFixed(4), longitude: lng.toFixed(4),
     current: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
-    hourly: "temperature_2m,wind_speed_10m,wind_direction_10m,precipitation_probability",
-    daily: "sunrise,sunset", wind_speed_unit: "mph", temperature_unit: "fahrenheit",
-    timezone: "America/New_York", forecast_days: "2"});
+    hourly: "temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation_probability",
+    daily: "sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant", wind_speed_unit: "mph", temperature_unit: "fahrenheit",
+    timezone: "America/New_York", forecast_days: "7"});
   try {
     const r = await fetchT(WX_URL + "?" + q, {}, 15000);
     if (!r.ok) throw new Error("HTTP " + r.status);
@@ -2057,8 +2064,40 @@ function openWeather(){
     <div class="wxLegal">Legal shooting hours ${day ? "tomorrow" : "today"}: <b>${wxTime(start)} – ${wxTime(end)}</b><br><span class="muted">Sunrise ${wxTime(rise)} · Sunset ${wxTime(set)}</span></div>
     ${rows.join("")}
     <p class="muted" style="margin:10px 0 0">Open-Meteo forecast · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${old ? " · <b>saved copy, may be out of date</b>" : ""}. Check DWR regulations for season-specific hours.</p>
-    <div class="row"><button class="btn" data-act="sheet-cancel">Close</button></div>`);
+    <div class="row"><button class="btn" data-act="wx-week">7-day forecast</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
   loadWeather(false);
+}
+/* 7-day list; tap a day for its hours. Same Open-Meteo data, so it also works from the saved copy without signal. */
+const wxStamp = () => `Open-Meteo forecast · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${Date.now() - wx.at > 2 * 3600000 ? " · <b>saved copy, may be out of date</b>" : ""}`;
+const wxDate = iso => new Date(iso + "T12:00");
+async function openWeatherWeek(){
+  if (!wxHasWeek()){ toast("Getting the 7-day forecast…"); await loadWeather(true); }
+  if (!wxHasWeek()){ toast("7-day forecast needs signal once."); return; }
+  const d = wx.data.daily, today = new Date(); today.setHours(0, 0, 0, 0);
+  const rows = d.time.map((t, i) => {
+    const dt = wxDate(t); if (dt < today) return "";          // days already past in a saved copy
+    const isToday = dt.toDateString() === new Date().toDateString();
+    return `<button class="wxDay" data-act="wx-day" data-k="${i}"><span><b>${isToday ? "Today" : dt.toLocaleDateString([], {weekday:"short"})}</b> <small>${dt.getMonth() + 1}/${dt.getDate()}</small></span><span><span class="wxArrow" style="width:18px;height:18px;vertical-align:middle">${wxArrow(d.wind_direction_10m_dominant[i], 11)}</span> ${compass(d.wind_direction_10m_dominant[i])} ${Math.round(d.wind_speed_10m_max[i])} <small>gust ${Math.round(d.wind_gusts_10m_max[i])}</small></span><span>${Math.round(d.temperature_2m_max[i])}° <small>${Math.round(d.temperature_2m_min[i])}°</small></span><span>${d.precipitation_probability_max[i] ?? 0}%</span><span class="muted">›</span></button>`;
+  }).join("");
+  openSheet(`<h2>7-day forecast</h2>
+    <div class="wxDay wxHead"><span>Tap a day</span><span>Top wind (mph)</span><span>High/low</span><span>Rain</span><span></span></div>
+    ${rows || '<p class="muted">This saved copy is too old. Needs signal to update.</p>'}
+    <a class="btn wxLink" href="https://www.wdbj7.com/weather" target="_blank" rel="noopener">WDBJ7 local forecast ↗</a>
+    <p class="muted" style="margin:10px 0 0">${wxStamp()}. Later days are less certain.</p>
+    <div class="row"><button class="btn" data-act="wx-now">‹ Back</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
+}
+function openWeatherDay(i){
+  if (!wxHasWeek() || !wx.data.daily.time[i]) return;
+  const h = wx.data.hourly, d = wx.data.daily, day = d.time[i], rise = new Date(d.sunrise[i]), set = new Date(d.sunset[i]);
+  const rows = h.time.map((t, k) => {
+    if (!t.startsWith(day) || +t.slice(11, 13) < 4 || +t.slice(11, 13) > 21) return "";
+    if (new Date(t).getTime() < Date.now() - 3600000) return "";
+    return `<div class="wxRow"><span>${new Date(t).toLocaleTimeString([], {hour:"numeric"})}</span><span><span class="wxArrow" style="width:18px;height:18px;vertical-align:middle">${wxArrow(h.wind_direction_10m[k], 11)}</span> ${compass(h.wind_direction_10m[k])} ${Math.round(h.wind_speed_10m[k])} mph${h.wind_gusts_10m ? ` <span class="muted">gust ${Math.round(h.wind_gusts_10m[k])}</span>` : ""}</span><span>${Math.round(h.temperature_2m[k])}°</span><span>${h.precipitation_probability[k] ?? 0}%</span></div>`;
+  }).join("");
+  openSheet(`<div class="sheethead"><h2>${wxDate(day).toLocaleDateString([], {weekday:"short", month:"short", day:"numeric"})}</h2><button class="btn small" data-act="wx-week">‹ 7 days</button><button class="btn small" data-act="sheet-cancel">Close</button></div>
+    <div class="wxLegal">Legal shooting hours: <b>${wxTime(new Date(rise.getTime() - 30 * 60000))} – ${wxTime(new Date(set.getTime() + 30 * 60000))}</b><br><span class="muted">Sunrise ${wxTime(rise)} · Sunset ${wxTime(set)}</span></div>
+    ${rows || '<p class="muted">No more hours to show for this day.</p>'}
+    <p class="muted" style="margin:10px 0 0">${wxStamp()}. Check DWR regulations for season-specific hours.</p>`);
 }
 $("#wxChip").addEventListener("click", () => openWeather());
 renderWxChip();
@@ -2186,6 +2225,9 @@ document.addEventListener("click", async e => {
     case "lg-open": settings.layerOpen = settings.layerOpen || {}; settings.layerOpen[el.dataset.g] = !settings.layerOpen[el.dataset.g]; saveSettings(); refreshLayerGroups(); break;
     case "lg-all": settings.layerOff = {}; settings.seasonOn = {}; MARK_GROUPS.filter(g => g.seasonal).forEach(g => { settings.seasonOn[g.id] = {}; groupStats(g).seasons.forEach(s => settings.seasonOn[g.id][s.y] = true); }); saveSettings(); refreshLayerGroups(); break;
     case "lg-none": settings.layerOff = {}; MARK_GROUPS.forEach(g => settings.layerOff[g.id] = true); saveSettings(); refreshLayerGroups(); break;
+    case "wx-week": openWeatherWeek(); break;
+    case "wx-day": openWeatherDay(+el.dataset.k); break;
+    case "wx-now": openWeather(); break;
     case "sheet-cancel": if (editing) clearDraft(); editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
     case "photo-view": openViewer(id, +el.dataset.i || 0); break;
     case "photo-cam": saveDraft(); $("#pCam").click(); break;
