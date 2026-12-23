@@ -55,7 +55,6 @@
   .wxHead>span:nth-child(4){padding-right:1em}
   .wxIco{display:block;width:24px;height:24px} .wxNow .wxIco{width:44px;height:44px;margin-left:auto;flex:0 0 auto}
   @media (max-width:370px){ .wxDay .wxIco{width:22px;height:22px} }
-  a.btn.wxLink{display:block;text-align:center;text-decoration:none;color:var(--text);margin-top:14px}
   #hint{position:absolute;top:calc(env(safe-area-inset-top) + 52px);left:50%;transform:translateX(-50%);z-index:5;display:none;white-space:nowrap}
   #toolbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(94vw,460px);z-index:6;display:flex;justify-content:space-around;background:rgba(18,24,20,.86);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:6px 4px;box-shadow:0 4px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}
   #toolbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);padding:5px 6px;min-width:56px;border-radius:14px}
@@ -2108,7 +2107,7 @@ function openWeather(){
     <div class="wxNow"><span class="wxArrow big">${wxArrow(cur.wind_direction_10m, 26)}</span><div><b>${compass(cur.wind_direction_10m)} ${Math.round(cur.wind_speed_10m)} mph</b> <span class="muted">gusts ${Math.round(cur.wind_gusts_10m)}</span><br><span class="muted">${Math.round(cur.temperature_2m)}°F · ${rain}% precip<br>Blowing toward the ${compass(cur.wind_direction_10m + 180)}</span></div>${wxIcon(wxIconKey(i0))}</div>
     <div class="wxLegal one"><span>Legal shooting hours ${day ? "tomorrow" : "today"}</span><b>${wxTime(start)} – ${wxTime(end)}</b><span class="muted">Sunrise ${wxTime(rise)} · Sunset ${wxTime(set)}</span></div>
     ${rows.join("")}
-    <p class="muted" style="margin:10px 0 0">Open-Meteo forecast · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${old ? " · <b>saved copy, may be out of date</b>" : ""}. Check DWR regulations for season-specific hours.</p>
+    <p class="muted" style="margin:10px 0 0">Open-Meteo forecast · updated ${new Date(wx.at).toLocaleString([], {weekday:"short", hour:"numeric", minute:"2-digit"})}${old ? " · <b>saved copy, may be out of date</b>" : ""}.</p>
     <div class="row"><button class="btn" data-act="wx-week">7-day forecast</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
   loadWeather(false);
 }
@@ -2127,8 +2126,7 @@ async function openWeatherWeek(){
   openSheet(`<h2>7-day forecast</h2>
     <div class="wxDay wxHead"><span>Tap a day</span><span>Top wind (mph)</span><span></span><span>Hi/low</span><span>Precip</span><span></span></div>
     ${rows || '<p class="muted">This saved copy is too old. Needs signal to update.</p>'}
-    <a class="btn wxLink" href="https://www.wdbj7.com/weather" target="_blank" rel="noopener">WDBJ7 local forecast ↗</a>
-    <p class="muted" style="margin:10px 0 0">${wxStamp()}. Later days are less certain.</p>
+    <p class="muted" style="margin:10px 0 0">${wxStamp()}.</p>
     <div class="row"><button class="btn" data-act="wx-now">‹ Back</button><button class="btn" data-act="sheet-cancel">Close</button></div>`);
 }
 function openWeatherDay(i){
