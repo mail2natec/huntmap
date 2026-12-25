@@ -67,10 +67,24 @@
   #rightBtns{right:12px;display:flex;flex-direction:column;gap:8px}
   .fbtn{width:48px;height:48px;border-radius:50%;background:rgba(18,24,20,.78);border:1px solid rgba(255,255,255,.14);color:var(--text);font-weight:700;font-size:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(8px);line-height:1}
   .fbtn.on{color:var(--accent);border-color:rgba(255,138,31,.6);background:rgba(40,28,16,.85)}
+  .fbtn.fam{background:#c8322b;border-color:#ff8f88;color:#fff}
+  a.famBtn,button.famBtn{display:block;width:100%;text-align:center;text-decoration:none;color:#fff;border:0;border-radius:14px;padding:16px;font-size:20px;font-weight:800;margin-bottom:12px;overflow-wrap:anywhere}
+  .famBtn.call{background:#d43a32} .famBtn.text{background:#2f5f8f}
+  .famBox{border:1px solid var(--line);border-radius:14px;padding:14px;background:#1a221c}
+  .sheet .famBox h3{margin:0 0 6px;font-size:14px;color:var(--accent)}
+  .famNum{display:grid;grid-template-columns:5.4em 1fr;align-items:baseline;row-gap:2px} .famNum span{color:var(--muted);font-size:14px} .famNum b{font-size:28px;letter-spacing:.5px;font-variant-numeric:tabular-nums;white-space:nowrap} .famNum small{font-size:15px;font-weight:600;margin-left:6px;letter-spacing:0}
+  .famGps{font-size:13px;color:var(--muted);margin:6px 0 0} .famGps.warn{color:#ffb15e;font-weight:700;font-size:14px}
+  .famRoad{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;font-size:16px;line-height:1.4} .famRoad span{display:block;color:var(--muted);font-size:13px}
+  .fam911{margin:14px 0 0;text-align:center;font-weight:700}
+  #tour{position:fixed;inset:0;z-index:60;overflow:hidden}
+  #tourSpot{position:absolute;border:2px solid var(--accent);border-radius:16px;box-shadow:0 0 0 3000px rgba(0,0,0,.66)}
+  #tourCard{position:absolute;left:0;right:0;margin:0 auto;width:calc(100% - 32px);max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #tourCard h2{margin:0;font-size:19px} #tourCard p{margin:8px 0 14px;font-size:16px;line-height:1.4} #tourCard .row{margin:0}
   .fbtn svg{width:22px;height:22px}
   .fbtn.lab svg{width:19px;height:19px}
   .swatch{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
   body.moding .float{display:none!important}
+  body.tracking #rightBtns{display:flex!important;bottom:calc(env(safe-area-inset-bottom) + 250px)} body.tracking #rightBtns .fbtn:not(.fam){display:none}   /* Family stays reachable while recording */
   input[type=checkbox]{accent-color:var(--accent)}
   .maplibregl-ctrl-scale{background:rgba(18,24,20,.7)!important;color:#ddd!important;border-color:#ddd!important}
   .maplibregl-ctrl-group{background:rgba(18,24,20,.78)!important;border:1px solid rgba(255,255,255,.14);box-shadow:0 2px 8px rgba(0,0,0,.35)!important;backdrop-filter:blur(8px)} .maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1) brightness(1.4)} .maplibregl-ctrl-group button+button{border-top-color:rgba(255,255,255,.12)}
@@ -102,7 +116,7 @@
   .sheethead h2{margin:0;flex:1;min-width:0}
   .sheet h3{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
   label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
-  input[type=text],input[type=password],textarea,select{width:100%;background:#151c17;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit}
+  input[type=text],input[type=tel],input[type=password],textarea,select{width:100%;background:#151c17;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit}
   textarea{min-height:80px;resize:vertical}
   .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
   .row>.btn{flex:1}
@@ -228,6 +242,7 @@
 </div>
 <button id="layersBtn" class="float"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4L4 8l8 4l8-4zm-8 8l8 4l8-4M4 16l8 4l8-4"/></svg>Layers</button>
 <div id="rightBtns" class="float">
+  <button class="fbtn lab fam" id="famBtn" aria-label="Contact family"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>Family</span></button>
   <button class="fbtn lab" id="bmBtn" aria-label="Map type"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m3 7l6-3l6 3l6-3v13l-6 3l-6-3l-6 3zm6-3v13m6-10v13"/></svg><span>Sat</span></button>
   <button class="fbtn lab" id="dBtn" aria-label="2D or 3D"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 3l8 4.5v9L12 21l-8-4.5v-9zm0 9l8-4.5M12 12v9m0-9L4 7.5"/></svg><span>2D</span></button>
   <button class="fbtn" id="locBtn" aria-label="My location"><svg class="ui" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0m8-10v2m0 16v2m8-10h2M2 12h2"/></g></svg></button>
@@ -499,7 +514,9 @@ const geo = new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy
 map.addControl(geo, "top-right");
 map.addControl(new maplibregl.ScaleControl({unit:"imperial"}), "bottom-left");
 let myPos = null;
-geo.on("geolocate", e => { myPos = [e.coords.longitude, e.coords.latitude]; });
+let lastFix = null;   // newest GPS reading: {p:[lng,lat], acc:meters, at:ms}
+const noteFix = pos => { const c = pos.coords; lastFix = {p:[c.longitude, c.latitude], acc:c.accuracy, at:Date.now()}; };
+geo.on("geolocate", e => { myPos = [e.coords.longitude, e.coords.latitude]; noteFix(e); });
 geo.on("trackuserlocationstart", () => $("#locBtn").classList.add("on"));
 geo.on("trackuserlocationend", () => $("#locBtn").classList.remove("on"));
 
@@ -1379,7 +1396,7 @@ let draft = [];
 let measureKind = LS.get("hm_measure_kind", "dist");   // "dist" | "area" (remembered per phone)
 function setMode(m){
   mode = m; draft = (m === "track" && track) ? track.pts : []; updateDraft();
-  document.body.classList.toggle("moding", !!m);
+  document.body.classList.toggle("moding", !!m); document.body.classList.toggle("tracking", m === "track");
   document.querySelectorAll("#toolbar button").forEach(b => { b.classList.toggle("on", b.dataset.tool === m); b.classList.toggle("rec", b.dataset.tool === "track" && !!track); });
   $("#crosshair").style.display = m === "pin" ? "block" : "none";
   map.getCanvas().style.cursor = (m === "line" || m === "measure" || m === "extend") ? "crosshair" : "";
@@ -1442,7 +1459,7 @@ function releaseAwake(){ try { if (wakeLock) wakeLock.release(); } catch(e){} wa
 function onTrackPos(p){
   if (!track) return;
   const c = [p.coords.longitude, p.coords.latitude];
-  myPos = c;
+  myPos = c; noteFix(p);
   if (p.coords.accuracy && p.coords.accuracy > 40) return;          // skip poor fixes
   const last = track.pts[track.pts.length - 1];
   if (last && haversine(last, c) < 4) return;                        // ignore jitter under ~13 ft
@@ -1694,6 +1711,7 @@ function wireLayerGroups(){
 
 function openSettings(){
   openSheet(`<h2>Setup</h2>
+    <div class="row" style="margin-top:0"><button class="btn" data-act="tour">Take the tour</button><button class="btn" data-act="fam-edit">Family contacts</button></div>
     <label>Your name (shows on marks you add)</label><input type="text" id="sName" maxlength="40" value="${esc(settings.name)}" placeholder="e.g. Nathan">
     ${groupCount() > 1 ? `<h3>Hunting groups</h3>
       <label>This group's name</label><input type="text" id="sGroup" maxlength="40" value="${esc(activeGroup().label)}">
@@ -2216,6 +2234,139 @@ const guardTrack = fn => () => { if (track){ toast("Stop or save your track firs
 $("#syncChip").addEventListener("click", guardTrack(openSettings));
 $("#setupBtn").addEventListener("click", guardTrack(openSettings));
 $("#layersBtn").addEventListener("click", guardTrack(openLayers));
+
+/* ================= FAMILY: CALL OR TEXT ================= */
+// Contacts are kept on this phone only. A web app can only open the phone's own call or text screen; the person confirms there.
+const FAM_KEY = "hm_family_contacts";
+const famGet = () => LS.get(FAM_KEY, null) || {};
+const telOf = v => { const t = String(v || "").trim(); return (t[0] === "+" ? "+" : "") + t.replace(/\D/g, ""); };
+const telOk = v => { const n = telOf(v).replace("+", "").length; return n >= 7 && n <= 15; };
+function nearestOnLine(p, c){
+  const kx = Math.cos(p[1] * Math.PI / 180); let best = null;
+  for (let i = 1; i < c.length; i++){
+    const ax = (c[i-1][0] - p[0]) * kx, ay = c[i-1][1] - p[1], bx = (c[i][0] - p[0]) * kx, by = c[i][1] - p[1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0, q = [p[0] + (ax + t * dx) / kx, p[1] + ay + t * dy], d = haversine(p, q);
+    if (!best || d < best.d) best = {d, q};
+  }
+  return best;
+}
+const famDist = m => m < 805 ? (Math.max(50, Math.round(m * 3.28084 / 50) * 50)).toLocaleString("en-US") + " feet" : (m / 1609.344).toFixed(1) + " miles";
+const DIR_WORDS = {N:"north", S:"south", E:"east", W:"west", NE:"northeast", NW:"northwest", SE:"southeast", SW:"southwest"};
+function nearestRoad(p){
+  const best = liveMarks().filter(m => m.kind === "line" && ROAD_TYPES.includes(m.type) && m.coords && m.coords.length > 1)
+    .map(m => ({name:m.name || typeInfo(m.type).label, ...nearestOnLine(p, m.coords)})).sort((a, b) => a.d - b.d)[0];
+  if (!best || best.d > 3219) return null;                         // over 2 miles away: no help
+  const dir = bearing(p, best.q); return {name:best.name, where:famDist(best.d) + " " + (DIR_WORDS[dir] || dir)};
+}
+const fixAge = () => lastFix ? Date.now() - lastFix.at : Infinity;
+const fixMin = () => { const m = Math.max(1, Math.round(fixAge() / 60000)); return m < 90 ? m + " min" : Math.round(m / 60) + " hr"; };
+const fixFt = () => Math.max(5, Math.round((lastFix.acc || 0) * 3.28084 / 5) * 5).toLocaleString("en-US");
+function famMessage(){
+  if (!lastFix) return "I need help. My phone can't find my location right now.";
+  const lat = lastFix.p[1].toFixed(5), lng = lastFix.p[0].toFixed(5), road = nearestRoad(lastFix.p), old = fixAge() > 60000;
+  return `I need help. ${old ? `My last known location, ${fixMin()} ago, was` : "I'm at"} ${lat}, ${lng} (within ${fixFt()} ft).${road ? ` Nearest road: ${road.name}, ${road.where} of ${old ? "there" : "me"}.` : ""} https://maps.google.com/?q=${lat},${lng}`;
+}
+let famWatch = null, famTimer = null, famErr = 0;
+function famStop(){ if (famWatch != null) navigator.geolocation.clearWatch(famWatch); famWatch = null; clearInterval(famTimer); famTimer = null; }
+function famRender(){
+  const box = $("#famWhere"); if (!box){ famStop(); return; }      // card was closed
+  const old = fixAge() > 60000;
+  const status = !lastFix ? (famErr === 1 ? "Location is turned off for RoCo Hunt. Turn it on in your phone's settings." : famErr ? "Can't find your location yet. Still trying…" : "Finding your location…")
+    : old ? `No GPS. Last known spot, ${fixMin()} ago.` : `GPS good to ${fixFt()} ft · just now`;
+  const road = lastFix && nearestRoad(lastFix.p);
+  const html = `<h3>WHERE YOU ARE</h3>${lastFix ? `<div class="famNum"><span>Latitude</span><b>${Math.abs(lastFix.p[1]).toFixed(5)}<small>${lastFix.p[1] < 0 ? "south" : "north"}</small></b><span>Longitude</span><b>${Math.abs(lastFix.p[0]).toFixed(5)}<small>${lastFix.p[0] < 0 ? "west" : "east"}</small></b></div>` : ""}
+    <p class="famGps ${!lastFix && famErr || lastFix && (old || lastFix.acc > 100) ? "warn" : ""}">${status}</p>${road ? `<div class="famRoad"><span>Nearest road</span><b>${esc(road.name)}</b>, ${road.where}</div>` : ""}`;
+  if (box.dataset.h !== html){ box.dataset.h = html; box.innerHTML = html; }
+  const t = $("#famText"); if (t) t.href = `sms:${telOf(famGet().text.phone)}?&body=${encodeURIComponent(famMessage())}`;
+}
+function openFamily(){
+  const f = famGet(), c = f.call, t = f.text;
+  if (!c && !t){ openFamContacts(); return; }
+  openSheet(`<div class="sheethead"><h2>Contact family</h2><button class="btn small" data-act="sheet-cancel">Close</button></div>
+    ${c ? `<a class="famBtn call" href="tel:${telOf(c.phone)}">Call ${esc(c.name || c.phone)}</a>` : ""}
+    ${t ? `<a class="famBtn text" id="famText" href="#">Text my location to ${esc(t.name || t.phone)}</a>` : ""}
+    <div class="famBox" id="famWhere"></div>
+    <p class="fam911">Life-threatening? Dial 911 first.</p>`);
+  famStop(); famErr = 0; famRender();
+  if (!navigator.geolocation) famErr = 2;
+  else famWatch = navigator.geolocation.watchPosition(p => { myPos = [p.coords.longitude, p.coords.latitude]; noteFix(p); famErr = 0; famRender(); },
+    e => { famErr = e.code || 2; famRender(); }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
+  famTimer = setInterval(famRender, 1000);
+}
+function openFamContacts(){
+  const f = famGet(), c = f.call || {}, t = f.text || {};
+  const field = (id, label, v, tel) => `<label for="${id}">${label}</label><input type="${tel ? "tel" : "text"}" id="${id}" maxlength="${tel ? 24 : 30}" value="${esc(v || "")}" ${tel ? 'inputmode="tel" ' : ""}autocomplete="off">`;
+  openSheet(`<div class="sheethead"><h2>Family contacts</h2><button class="btn small" data-act="sheet-cancel">Close</button></div>
+    <p class="muted" style="margin-top:0">For the red Family button. Saved on this phone only.</p>
+    <h3>Who to call</h3>${field("fcName", "Name", c.name)}${field("fcPhone", "Phone number", c.phone, 1)}
+    <h3>Who to text your location</h3>${field("ftName", "Name", t.name)}${field("ftPhone", "Phone number", t.phone, 1)}
+    <div class="row"><button class="btn primary" data-act="fam-save">Save</button></div>`);
+}
+function saveFamContacts(){
+  const out = {};
+  for (const [k, n, ph] of [["call", "#fcName", "#fcPhone"], ["text", "#ftName", "#ftPhone"]]){
+    const name = $(n).value.trim(), phone = $(ph).value.trim();
+    if (!name && !phone) continue;
+    if (!telOk(phone)){ toast("Enter a full phone number" + (name ? " for " + name : "")); $(ph).focus(); return; }
+    out[k] = {name, phone};
+  }
+  LS.set(FAM_KEY, out); closeSheet(); toast(out.call || out.text ? "Family contacts saved" : "Family contacts cleared");
+}
+$("#famBtn").addEventListener("click", openFamily);                 // works while a track is recording, too
+
+/* ================= GUIDED TOUR ================= */
+const TOUR = [
+  ["#bmBtn", "Change the map", "Tap to switch between leaf-off photos, satellite, topo and hybrid."],
+  ['[data-tool="pin"]', "Drop a pin", "Mark a stand, scrape or gate. <b>Shared</b> pins show up for your whole group. <b>Private</b> pins stay on your phone."],
+  ['[data-tool="line"],[data-tool="track"],[data-tool="measure"]', "Draw, record, measure", "<b>Line:</b> draw a road or trail on the map.<br><b>Track:</b> record your path as you walk.<br><b>Measure:</b> check a distance or acreage."],
+  ["#layersBtn", "Choose what shows", "Turn stands, roads, property lines and past seasons on or off."],
+  ["#wxChip", "Check the wind", "Wind and weather for your hunting land. Tap for shooting hours and the 7-day forecast."],
+  ["#famBtn", "Reach your family", "Call someone, or text them exactly where you are. Add your contacts before you head out."]
+];
+let tour = null;
+// Area covered by a step's button, or by several buttons side by side
+function tourRect(q){
+  const b = [...document.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(x => x.width > 0); if (!b.length) return null;
+  const left = Math.min(...b.map(x => x.left)), top = Math.min(...b.map(x => x.top)), right = Math.max(...b.map(x => x.right)), bottom = Math.max(...b.map(x => x.bottom));
+  return {left, top, right, bottom, width:right - left, height:bottom - top};
+}
+const tourShown = q => !!tourRect(q);
+function endTour(){ if (!tour) return; tour.el.remove(); tour = null; removeEventListener("resize", drawTour); }
+function startTour(){
+  if (track){ toast("Stop or save your track first"); return; }
+  endTour(); setMode(null); hide3DHint(); LS.set("hm_tour", 1);
+  const el = document.createElement("div"); el.id = "tour"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "App tour");
+  el.innerHTML = '<div id="tourSpot"></div><div id="tourCard"></div>';
+  document.body.appendChild(el);
+  tour = {el, i:0, steps:TOUR.filter(s => tourShown(s[0]))};
+  el.addEventListener("click", e => {
+    e.stopPropagation(); const b = e.target.closest("[data-t]"); if (!b) return;
+    if (b.dataset.t === "next" && tour.i < tour.steps.length - 1){ tour.i++; drawTour(); return; }
+    endTour(); if (b.dataset.t === "contacts") openFamContacts();
+  });
+  addEventListener("resize", drawTour); drawTour();
+}
+function drawTour(){
+  if (!tour) return;
+  const [q, title, text] = tour.steps[tour.i], r = tourRect(q), last = tour.i === tour.steps.length - 1, f = famGet();
+  const spot = $("#tourSpot"), card = $("#tourCard"), round = r.width < 60 && Math.abs(r.width - r.height) < 6;
+  Object.assign(spot.style, {left:r.left - 5 + "px", top:r.top - 5 + "px", width:r.width + 10 + "px", height:r.height + 10 + "px", borderRadius:round ? "50%" : "16px"});
+  const left = last ? (f.call || f.text ? "" : '<button class="btn" data-t="contacts">Add contacts</button>') : '<button class="btn" data-t="skip">Skip tour</button>';
+  card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2>${title}</h2><span class="muted">${tour.i + 1} of ${tour.steps.length}</span></div><p>${text}</p><div class="row">${left}<button class="btn primary" data-t="next">${last ? "Done" : "Next"}</button></div>`;
+  const h = card.offsetHeight, above = r.top - 18 - h;
+  card.style.top = (above >= 12 ? above : Math.min(r.bottom + 18, innerHeight - h - 12)) + "px";
+  card.querySelector('[data-t="next"]').focus({preventScroll:true});
+}
+document.addEventListener("keydown", e => { if (tour && e.key === "Escape") endTour(); });
+// First time on this phone: wait until the person is signed in, the land is on the map and nothing else is open
+if (!LS.get("hm_tour", 0)){
+  const tourWait = setInterval(() => {
+    if (LS.get("hm_tour", 0)){ clearInterval(tourWait); return; }
+    if (!auth || auth.family !== true || !settings.homeBounds || mode || track || viewer || document.hidden || !tourShown("#wxChip")) return;
+    if (getComputedStyle($("#sheetWrap")).display !== "none") return;
+    clearInterval(tourWait); startTour();
+  }, 2000);
+}
 $("#bmBtn").addEventListener("click", () => { const order = ["leaf","sat","topo","hyb"]; settings.basemap = order[(order.indexOf(settings.basemap)+1) % order.length]; saveSettings(); applyBasemap(); toast(BASEMAPS[settings.basemap].label); });
 $("#dBtn").addEventListener("click", () => set3D(!is3D));
 $("#locBtn").addEventListener("click", () => { try { geo.trigger(); } catch(e){ toast("Location not available"); } });
@@ -2279,6 +2430,9 @@ document.addEventListener("click", async e => {
     case "wx-week": openWeatherWeek(); break;
     case "wx-day": openWeatherDay(+el.dataset.k); break;
     case "wx-now": openWeather(); break;
+    case "tour": closeSheet(); startTour(); break;
+    case "fam-edit": openFamContacts(); break;
+    case "fam-save": saveFamContacts(); break;
     case "sheet-cancel": if (editing) clearDraft(); editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
     case "photo-view": openViewer(id, +el.dataset.i || 0); break;
     case "photo-cam": saveDraft(); $("#pCam").click(); break;
