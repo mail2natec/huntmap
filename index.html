@@ -80,6 +80,7 @@
   #tourSpot{position:absolute;border:2px solid var(--accent);border-radius:16px;box-shadow:0 0 0 3000px rgba(0,0,0,.66)}
   #tourCard{position:absolute;left:0;right:0;margin:0 auto;width:calc(100% - 32px);max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
   #tourCard h2{margin:0;font-size:19px} #tourCard p{margin:8px 0 14px;font-size:16px;line-height:1.4} #tourCard .row{margin:0}
+  #map.sky{background:linear-gradient(#6f97bf 0%,#a9c0d2 14%,#ecd3b0 30%,#c9b896 42%,#8d9474 60%)}   /* shows above the horizon in 3D */
   .fbtn svg{width:22px;height:22px}
   .fbtn.lab svg{width:19px;height:19px}
   .swatch{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
@@ -340,7 +341,7 @@ const LS = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 let marks = LS.get("hm_marks", {});
-let settings = Object.assign({name:"", url:"", key:"", parcels:[], homeBounds:null, basemap:"leaf", showParcels:true, showWma:true, showOurs:true, showLogRoads:true, showGravel:true, showRoadNames:true, showTerrain:false, terrainOpacity:0.6}, LS.get("hm_settings", {}));
+let settings = Object.assign({name:"", url:"", key:"", parcels:[], homeBounds:null, basemap:"leaf", showParcels:true, showWma:true, showOurs:true, showLogRoads:true, showGravel:true, showRoadNames:true, showTerrain:false, terrainOpacity:0.6, terrainLook:"gray", terrainOpacityColor:1}, LS.get("hm_settings", {}));
 const ourParcels = () => settings.parcels || [];
 let dirty = new Set(LS.get("hm_dirty", []));
 let track = LS.get("hm_track", null);   // in-progress GPS track {pts:[[lng,lat]...], start}
@@ -729,6 +730,12 @@ function applyLayerVis(){
    so only signed-in members can load them. Each picture carries its own map corners in a JPEG
    comment: no location is written in this public file. Saved on the phone after the first load. */
 const TERRAIN_PARTS = ["north", "south"];
+// Two looks for the same ground: "gray" (north.jpg, south.jpg) and "color" (color-north.jpg, color-south.jpg). Each phone picks; gray is the default.
+const terColor = () => settings.terrainLook === "color";
+const terNames = () => terColor() ? TERRAIN_PARTS.map(n => "color-" + n) : TERRAIN_PARTS;
+const terKey = () => { const u = hereUrl(); return u ? u + (terColor() ? "|color" : "") : u; };   // which group and which look
+const terOpKey = () => terColor() ? "terrainOpacityColor" : "terrainOpacity";                     // each look remembers its own strength
+const terOpacity = () => settings[terOpKey()] ?? (terColor() ? 1 : 0.6);
 const TERRAIN_PROTO = "rocoterrain";
 let terrainFor = null, terrainLoading = false, terrainImgs = null;
 const terrainChecked = new Set();   // groups whose saved terrain was checked against the server since the app opened
@@ -786,7 +793,7 @@ const terrainStatus = {};   // group -> line shown under the terrain switch
 function setTerrainStatus(here, msg){
   const t = new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
   terrainStatus[here] = msg + " · " + t;
-  const el = $("#terStatus"); if (el && hereUrl() === here){ el.textContent = terrainStatus[here]; syncTerrainUi(); }
+  const el = $("#terStatus"); if (el && terKey() === here){ el.textContent = terrainStatus[here]; syncTerrainUi(); }
 }
 async function terrainSig(name){
   const r = await storageReq("info/photos/terrain/" + name + ".jpg", {}, 15000);
@@ -799,19 +806,19 @@ async function terrainSig(name){
 async function refreshTerrain(here, parts){
   if (terrainChecked.has(here) || !navigator.onLine) return;
   terrainChecked.add(here);
-  const ep = groupEpoch, allFresh = parts.every(p => !p.fromCache);
+  const names = terNames(), ep = groupEpoch, allFresh = parts.every(p => !p.fromCache);
   const sigKey = "hm_tsig_" + here.replace(/[^a-z0-9]/gi, "");
   let sigs = null;
-  try { sigs = await Promise.all(TERRAIN_PARTS.map(terrainSig)); } catch(e){ if (e.switched) return; console.warn("terrain info", e); }
-  if (ep !== groupEpoch || hereUrl() !== here) return;
+  try { sigs = await Promise.all(names.map(terrainSig)); } catch(e){ if (e.switched) return; console.warn("terrain info", e); }
+  if (ep !== groupEpoch || terKey() !== here) return;
   if (sigs && allFresh){ LS.set(sigKey, sigs); setTerrainStatus(here, "Just downloaded"); return; }
   if (sigs && JSON.stringify(LS.get(sigKey, null)) === JSON.stringify(sigs)){ setTerrainStatus(here, "Up to date (quick check)"); return; }
   if (!sigs && allFresh){ setTerrainStatus(here, "Just downloaded"); return; }
   // Changed (or the quick check isn't available): download and compare
   try {
     const same = (a, b) => { if (a.byteLength !== b.byteLength) return false; const x = new Uint8Array(a), y = new Uint8Array(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
-    const fresh = await Promise.all(TERRAIN_PARTS.map(n => terrainPart(n, true)));
-    if (ep !== groupEpoch || hereUrl() !== here) return;
+    const fresh = await Promise.all(names.map(n => terrainPart(n, true)));
+    if (ep !== groupEpoch || terKey() !== here) return;
     if (sigs) LS.set(sigKey, sigs);
     const changed = !fresh.every((f, i) => same(f.buf, parts[i].buf));
     setTerrainStatus(here, changed ? "Updated to newest terrain" : sigs ? "Up to date" : "Up to date (full check)");
@@ -823,11 +830,14 @@ function removeTerrain(){
   if (map.getSource("lidar")) map.removeSource("lidar");
   terrainFor = null; terrainImgs = null;
 }
-function syncTerrainUi(){ const w = $("#terOp"); if (w) w.style.display = settings.showTerrain ? "" : "none"; const st = $("#terStatus"); if (st) st.style.display = settings.showTerrain && st.textContent ? "" : "none"; }
+function syncTerrainUi(){ const w = $("#terOp"); if (w) w.style.display = settings.showTerrain ? "" : "none"; const st = $("#terStatus"); if (st) st.style.display = settings.showTerrain && st.textContent ? "" : "none";
+  document.querySelectorAll("#terLook button").forEach(b => b.classList.toggle("sel", (b.dataset.look === "color") === terColor()));
+  const rg = $("#terRange"); if (rg && document.activeElement !== rg){ rg.value = Math.round(terOpacity() * 100); $("#terPct").textContent = rg.value + "%"; }
+}
 async function applyTerrain(){
   if (!map.getLayer("wma-fill")) return;   // map not ready yet; runs again on load
-  const here = hereUrl(), op = settings.terrainOpacity ?? 0.6;
-  if (terrainFor && terrainFor !== here) removeTerrain();   // another group is open now
+  const here = terKey(), op = terOpacity();
+  if (terrainFor && terrainFor !== here) removeTerrain();   // another group or look is showing now
   if (!settings.showTerrain || !here){
     if (map.getLayer("lidar")) map.setLayoutProperty("lidar", "visibility", "none");
     return;
@@ -840,24 +850,32 @@ async function applyTerrain(){
   terrainLoading = true;
   const ep = groupEpoch;
   try {
-    const parts = await Promise.all(TERRAIN_PARTS.map(n => terrainPart(n)));
-    if (ep !== groupEpoch) return;
+    const parts = await Promise.all(terNames().map(n => terrainPart(n)));
+    if (ep !== groupEpoch || terKey() !== here) return;
     const lons = parts.flatMap(p => p.corners.map(c => c[0])), lats = parts.flatMap(p => p.corners.map(c => c[1]));
     terrainImgs = {parts};
     map.addSource("lidar", {type:"raster", tiles:[TERRAIN_PROTO + "://t" + Date.now().toString(36) + "/{z}/{x}/{y}"], tileSize:256, minzoom:10, maxzoom:17,
       bounds:[Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]});
-    map.addLayer({id:"lidar", type:"raster", source:"lidar", layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":settings.terrainOpacity ?? 0.6, "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
+    map.addLayer({id:"lidar", type:"raster", source:"lidar", layout:{visibility: settings.showTerrain ? "visible" : "none"}, paint:{"raster-opacity":terOpacity(), "raster-fade-duration":0}}, "wma-fill");   // above the basemap, under everything else
     terrainFor = here;
     refreshTerrain(here, parts);
   } catch(e){
-    if (e.switched) return;
+    if (e.switched || terKey() !== here) return;
     console.warn("terrain", e);
+    if (terColor()){                       // color isn't available here: go back to gray instead of turning lidar off
+      settings.terrainLook = "gray"; saveSettings(); syncTerrainUi();
+      toast((e.status === 400 || e.status === 404) ? "No color terrain for this group yet" : !navigator.onLine ? "Color terrain needs signal the first time" : "Couldn't load color terrain");
+      return;
+    }
     settings.showTerrain = false; saveSettings();
     const t = $("#tTer"); if (t) t.checked = false; syncTerrainUi();
     toast(e.message === "not signed in" ? "Sign in to see lidar terrain"
       : (e.status === 400 || e.status === 404) ? "No lidar terrain for this group yet"
       : !navigator.onLine ? "Lidar terrain needs signal the first time" : "Couldn't load lidar terrain");
-  } finally { terrainLoading = false; }
+  } finally {
+    terrainLoading = false;
+    if (settings.showTerrain && terKey() && terKey() !== here) applyTerrain();   // the look changed while this was loading
+  }
 }
 // First few times 3D is turned on (per phone), show how to move around in it
 function hide3DHint(){ const h = $("#hint3d"); if (h) h.remove(); clearTimeout(hide3DHint._t); }
@@ -893,6 +911,7 @@ function set3D(on){
     });
   }
   else { hide3DHint(); map.setTerrain(null); map.easeTo({pitch:0, bearing:0, duration:600}); }
+  map.getContainer().classList.toggle("sky", on);
   const b = $("#dBtn"); b.querySelector("span").textContent = on ? "3D" : "2D"; b.classList.toggle("on", on);
 }
 
@@ -1636,8 +1655,8 @@ function openLayers(){
     <div class="seg" id="bmSeg" style="display:grid;grid-template-columns:1fr 1fr">${Object.entries(BASEMAPS).map(([k,v]) => `<button data-bm="${k}" class="${settings.basemap===k?"sel":""}">${v.label}</button>`).join("")}</div>
     <div class="toggle" style="margin-top:10px"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 20h18L14.079 5.388a2.3 2.3 0 0 0-4.158 0z"/><path d="m7.5 11l2 2.5L12 11l2 3l2.5-2"/></g></svg>3D terrain</span><input type="checkbox" id="t3d" ${is3D?"checked":""}></div>
     <div class="toggle"><span><svg class="ui" viewBox="0 0 24 24" style="display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:6px"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M3 8c3-2 6 2 9 0s6-2 9 0M3 13c3-2 6 2 9 0s6-2 9 0M3 18c3-2 6 2 9 0s6-2 9 0"/></svg>Lidar terrain (1 m)</span><input type="checkbox" id="tTer" ${settings.showTerrain?"checked":""}></div>
-    <div id="terOp" style="${settings.showTerrain?"":"display:none;"}border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 2px"><span class="muted">Terrain strength</span><b id="terPct" style="font-size:18px">${Math.round((settings.terrainOpacity ?? 0.6)*100)}%</b></div><input type="range" id="terRange" min="20" max="100" step="5" value="${Math.round((settings.terrainOpacity ?? 0.6)*100)}" aria-label="Terrain strength" style="display:block;width:100%;height:32px;margin:0 0 6px"></div>
-    <div class="muted" id="terStatus" style="${settings.showTerrain && terrainStatus[hereUrl()] ? "" : "display:none;"}font-size:12px;padding:6px 0 2px">${terrainStatus[hereUrl()] || ""}</div>
+    <div id="terOp" style="${settings.showTerrain?"":"display:none;"}border-bottom:1px solid var(--line)"><div class="seg" id="terLook" style="margin-top:8px"><button data-look="gray" class="${terColor()?"":"sel"}">Gray</button><button data-look="color" class="${terColor()?"sel":""}">Color</button></div><div style="display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 2px"><span class="muted">Terrain strength</span><b id="terPct" style="font-size:18px">${Math.round(terOpacity()*100)}%</b></div><input type="range" id="terRange" min="20" max="100" step="5" value="${Math.round(terOpacity()*100)}" aria-label="Terrain strength" style="display:block;width:100%;height:32px;margin:0 0 6px"></div>
+    <div class="muted" id="terStatus" style="${settings.showTerrain && terrainStatus[terKey()] ? "" : "display:none;"}font-size:12px;padding:6px 0 2px">${terrainStatus[terKey()] || ""}</div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#ffd400;border-top-style:solid"></i>Property lines &amp; owners</span><input type="checkbox" id="tPar" ${settings.showParcels?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#5fd6ea;border-top-style:dashed"></i>Public hunting land (WMA)</span><input type="checkbox" id="tWma" ${settings.showWma?"checked":""}></div>
     <div class="toggle"><span><i class="swatch" style="border-top-color:#ff8a1f;border-top-style:solid"></i>Hunting land outline</span><input type="checkbox" id="tOurs" ${settings.showOurs?"checked":""}></div>
@@ -1652,7 +1671,11 @@ function openLayers(){
   $("#bmSeg").addEventListener("click", e => { const b = e.target.closest("button[data-bm]"); if(!b) return; settings.basemap = b.dataset.bm; saveSettings(); applyBasemap(); document.querySelectorAll("#bmSeg button").forEach(x=>x.classList.toggle("sel", x===b)); });
   $("#t3d").addEventListener("change", e => set3D(e.target.checked));
   $("#tTer").addEventListener("change", e => { settings.showTerrain = e.target.checked; saveSettings(); syncTerrainUi(); applyTerrain(); });
-  $("#terRange").addEventListener("input", e => { settings.terrainOpacity = Number(e.target.value) / 100; $("#terPct").textContent = e.target.value + "%"; saveSettings(); applyTerrain(); });
+  $("#terLook").addEventListener("click", e => {
+    const b = e.target.closest("[data-look]"); if (!b || settings.terrainLook === b.dataset.look) return;
+    settings.terrainLook = b.dataset.look; saveSettings(); $("#terStatus").textContent = terrainStatus[terKey()] || ""; syncTerrainUi(); applyTerrain();
+  });
+  $("#terRange").addEventListener("input", e => { settings[terOpKey()] = Number(e.target.value) / 100; $("#terPct").textContent = e.target.value + "%"; saveSettings(); applyTerrain(); });
   $("#tPar").addEventListener("change", e => { settings.showParcels = e.target.checked; saveSettings(); applyLayerVis(); });
   $("#tWma").addEventListener("change", e => { settings.showWma = e.target.checked; saveSettings(); applyLayerVis(); });
   $("#tOurs").addEventListener("change", e => { settings.showOurs = e.target.checked; saveSettings(); applyLayerVis(); });
