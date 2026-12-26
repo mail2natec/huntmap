@@ -209,6 +209,7 @@
   .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-bottom:4px}
   .tag.pub{background:#1f5f2c;color:#c9f5d2}.tag.ours{background:#6a3a0c;color:#ffd9b0}.tag.priv{background:#5a4f12;color:#fff2a8}
   #hint3d{position:absolute;z-index:7;left:12px;right:76px;bottom:calc(env(safe-area-inset-bottom) + 136px);background:rgba(13,18,14,.92);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;box-shadow:0 4px 14px rgba(0,0,0,.45);backdrop-filter:blur(8px);font-size:14px;line-height:1.35}
+  @media (min-width:700px){ #hint3d{left:0;right:0;margin:0 auto;width:360px} }   /* wide screens: a small centered card */
   #hint3d h4{margin:0 0 6px;font-size:14px}
   #hint3d ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
   #hint3d li b{color:var(--accent);font-weight:700}
@@ -812,15 +813,17 @@ async function refreshTerrain(here, parts){
   let sigs = null;
   try { sigs = await Promise.all(names.map(terrainSig)); } catch(e){ if (e.switched) return; console.warn("terrain info", e); }
   if (ep !== groupEpoch || terKey() !== here) return;
-  if (sigs && allFresh){ LS.set(sigKey, sigs); setTerrainStatus(here, "Just downloaded"); return; }
-  if (sigs && JSON.stringify(LS.get(sigKey, null)) === JSON.stringify(sigs)){ setTerrainStatus(here, "Up to date (quick check)"); return; }
+  // The saved pictures must also be the size the server lists; a phone that once saved an old copy as "current" fixes itself here
+  const sizesMatch = ps => ps.every((p, i) => { const n = Number(JSON.parse(sigs[i])[3]); return !n || n === p.buf.byteLength; });
+  if (sigs && allFresh && sizesMatch(parts)){ LS.set(sigKey, sigs); setTerrainStatus(here, "Just downloaded"); return; }
+  if (sigs && JSON.stringify(LS.get(sigKey, null)) === JSON.stringify(sigs) && sizesMatch(parts)){ setTerrainStatus(here, "Up to date (quick check)"); return; }
   if (!sigs && allFresh){ setTerrainStatus(here, "Just downloaded"); return; }
   // Changed (or the quick check isn't available): download and compare
   try {
     const same = (a, b) => { if (a.byteLength !== b.byteLength) return false; const x = new Uint8Array(a), y = new Uint8Array(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
     const fresh = await Promise.all(names.map(n => terrainPart(n, true)));
     if (ep !== groupEpoch || terKey() !== here) return;
-    if (sigs) LS.set(sigKey, sigs);
+    if (sigs && sizesMatch(fresh)) LS.set(sigKey, sigs);
     const changed = !fresh.every((f, i) => same(f.buf, parts[i].buf));
     setTerrainStatus(here, changed ? "Updated to newest terrain" : sigs ? "Up to date" : "Up to date (full check)");
     if (changed){ removeTerrain(); applyTerrain(); }   // newer pictures are saved now; draw them
@@ -892,11 +895,15 @@ function show3DHint(){
   LS.set("hm_3dhint", n + 1);
   hide3DHint();
   const h = document.createElement("div"); h.id = "hint3d"; h.setAttribute("role", "status");
-  h.innerHTML = `<h4>Moving around in 3D</h4><ul>
+  const mouse = matchMedia("(hover:hover) and (pointer:fine)").matches;   // a computer with a mouse gets mouse directions
+  h.innerHTML = `<h4>Moving around in 3D</h4><ul>${mouse ? `
+    <li><b>Tilt and rotate</b> · right-click and drag</li>
+    <li><b>Zoom</b> · scroll wheel</li>
+    <li><b>Face north</b> · click the compass, top right</li>` : `
     <li><b>Tilt</b> · drag up or down with two fingers</li>
     <li><b>Rotate</b> · twist with two fingers</li>
     <li><b>Zoom</b> · pinch</li>
-    <li><b>Face north</b> · tap the compass, top right</li></ul>
+    <li><b>Face north</b> · tap the compass, top right</li>`}</ul>
     <div class="row"><button class="btn small" id="hint3dOk">Got it</button></div>`;
   map.getContainer().parentNode.appendChild(h);
   $("#hint3dOk").addEventListener("click", () => { LS.set("hm_3dhint", 3); hide3DHint(); });
