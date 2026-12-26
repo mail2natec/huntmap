@@ -738,7 +738,8 @@ const terOpKey = () => terColor() ? "terrainOpacityColor" : "terrainOpacity";   
 const terOpacity = () => settings[terOpKey()] ?? (terColor() ? 1 : 0.6);
 const TERRAIN_PROTO = "rocoterrain";
 let terrainFor = null, terrainLoading = false, terrainImgs = null;
-const terrainChecked = new Set();   // groups whose saved terrain was checked against the server since the app opened
+const terrainChecked = new Map();   // group and look -> when its saved terrain was last checked against the server
+const TERRAIN_RECHECK = 60000;      // coming back to the app or switching groups checks again, at most once a minute
 function jpegComment(buf){
   const b = new Uint8Array(buf); if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
   let i = 2;
@@ -758,7 +759,7 @@ async function terrainPart(name, fresh){
   let buf = fresh ? null : await IDB.get("cache", key).catch(() => null);
   const fromCache = !!buf;
   if (!buf){
-    const r = await storageReq("authenticated/photos/terrain/" + name + ".jpg", {});
+    const r = await storageReq("authenticated/photos/terrain/" + name + ".jpg", {cache:"no-store"});
     if (!r.ok){ const e = new Error("terrain HTTP " + r.status); e.status = r.status; throw e; }
     buf = await r.arrayBuffer();
   }
@@ -796,7 +797,7 @@ function setTerrainStatus(here, msg){
   const el = $("#terStatus"); if (el && terKey() === here){ el.textContent = terrainStatus[here]; syncTerrainUi(); }
 }
 async function terrainSig(name){
-  const r = await storageReq("info/photos/terrain/" + name + ".jpg", {}, 15000);
+  const r = await storageReq("info/photos/terrain/" + name + ".jpg", {cache:"no-store"}, 15000);
   if (!r.ok) throw new Error("terrain info HTTP " + r.status);
   const j = await r.json(), m = j.metadata || {};
   const sig = [j.version, j.etag || m.eTag, j.last_modified || j.updated_at, j.size || m.size || m.contentLength];
@@ -804,8 +805,8 @@ async function terrainSig(name){
   return JSON.stringify(sig);
 }
 async function refreshTerrain(here, parts){
-  if (terrainChecked.has(here) || !navigator.onLine) return;
-  terrainChecked.add(here);
+  if (Date.now() - (terrainChecked.get(here) || 0) < TERRAIN_RECHECK || !navigator.onLine) return;
+  terrainChecked.set(here, Date.now());
   const names = terNames(), ep = groupEpoch, allFresh = parts.every(p => !p.fromCache);
   const sigKey = "hm_tsig_" + here.replace(/[^a-z0-9]/gi, "");
   let sigs = null;
@@ -825,6 +826,12 @@ async function refreshTerrain(here, parts){
     if (changed){ removeTerrain(); applyTerrain(); }   // newer pictures are saved now; draw them
   } catch(e){ if (!e.switched) console.warn("terrain refresh", e); }
 }
+// Back in the app after it sat in the background: look for newer pictures
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !settings.showTerrain || !terrainImgs || terrainFor !== terKey()) return;
+  terrainImgs.parts.forEach(p => { p.fromCache = true; });   // already on this phone, so compare them
+  refreshTerrain(terrainFor, terrainImgs.parts);
+});
 function removeTerrain(){
   if (map.getLayer("lidar")) map.removeLayer("lidar");
   if (map.getSource("lidar")) map.removeSource("lidar");
