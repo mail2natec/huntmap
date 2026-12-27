@@ -67,7 +67,9 @@
   #rightBtns{right:12px;display:flex;flex-direction:column;gap:8px}
   .fbtn{width:48px;height:48px;border-radius:50%;background:rgba(18,24,20,.78);border:1px solid rgba(255,255,255,.14);color:var(--text);font-weight:700;font-size:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;backdrop-filter:blur(8px);line-height:1}
   .fbtn.on{color:var(--accent);border-color:rgba(255,138,31,.6);background:rgba(40,28,16,.85)}
-  .fbtn.fam{background:#c8322b;border-color:#ff8f88;color:#fff}
+  /* Family: small, top left under the group name, level with the compass. The tap area is a little bigger than the circle. */
+  #famBtn{position:absolute;z-index:5;left:10px;top:calc(env(safe-area-inset-top) + 54px);width:36px;height:36px;padding:0;border-radius:50%;background:#c8322b;border:1px solid #ff8f88;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #famBtn::after{content:"";position:absolute;inset:-5px -8px -8px -10px} #famBtn svg{width:19px;height:19px}
   a.famBtn,button.famBtn{display:block;width:100%;text-align:center;text-decoration:none;color:#fff;border:0;border-radius:14px;padding:16px;font-size:20px;font-weight:800;margin-bottom:12px;overflow-wrap:anywhere}
   .famBtn.call{background:#d43a32} .famBtn.text{background:#2f5f8f}
   .famBox{border:1px solid var(--line);border-radius:14px;padding:14px;background:#1a221c}
@@ -85,7 +87,6 @@
   .fbtn.lab svg{width:19px;height:19px}
   .swatch{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
   body.moding .float{display:none!important}
-  body.tracking #rightBtns{display:flex!important;bottom:calc(env(safe-area-inset-bottom) + 250px)} body.tracking #rightBtns .fbtn:not(.fam){display:none}   /* Family stays reachable while recording */
   input[type=checkbox]{accent-color:var(--accent)}
   .maplibregl-ctrl-scale{background:rgba(18,24,20,.7)!important;color:#ddd!important;border-color:#ddd!important}
   .maplibregl-ctrl-group{background:rgba(18,24,20,.78)!important;border:1px solid rgba(255,255,255,.14);box-shadow:0 2px 8px rgba(0,0,0,.35)!important;backdrop-filter:blur(8px)} .maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1) brightness(1.4)} .maplibregl-ctrl-group button+button{border-top-color:rgba(255,255,255,.12)}
@@ -214,7 +215,7 @@
   #hint3d ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
   #hint3d li b{color:var(--accent);font-weight:700}
   #hint3d .row{margin-top:10px;justify-content:flex-end}
-  #toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translateX(-50%);z-index:30;background:#0d120e;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;display:none;max-width:90vw;text-align:center}
+  #toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 98px);transform:translateX(-50%);z-index:30;background:#0d120e;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;display:none;max-width:90vw;text-align:center}
   .maplibregl-ctrl-top-right{top:calc(env(safe-area-inset-top) + 46px)}
   .maplibregl-ctrl-bottom-left{bottom:calc(env(safe-area-inset-bottom) + 136px)}
   .maplibregl-ctrl-bottom-right{bottom:calc(env(safe-area-inset-bottom) + 250px)}
@@ -243,8 +244,8 @@
   <button data-tool="marks"><span class="i"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5h8m-8 4h5m-5 6h8m-8 4h5M3 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm0 10a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></span>Marks</button>
 </div>
 <button id="layersBtn" class="float"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4L4 8l8 4l8-4zm-8 8l8 4l8-4M4 16l8 4l8-4"/></svg>Layers</button>
+<button id="famBtn" aria-label="Contact family"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button>
 <div id="rightBtns" class="float">
-  <button class="fbtn lab fam" id="famBtn" aria-label="Contact family"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>Family</span></button>
   <button class="fbtn lab" id="bmBtn" aria-label="Map type"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m3 7l6-3l6 3l6-3v13l-6 3l-6-3l-6 3zm6-3v13m6-10v13"/></svg><span>Sat</span></button>
   <button class="fbtn lab" id="dBtn" aria-label="2D or 3D"><svg class="ui" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 3l8 4.5v9L12 21l-8-4.5v-9zm0 9l8-4.5M12 12v9m0-9L4 7.5"/></svg><span>2D</span></button>
   <button class="fbtn" id="locBtn" aria-label="My location"><svg class="ui" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/><path d="M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0m8-10v2m0 16v2m8-10h2M2 12h2"/></g></svg></button>
@@ -776,17 +777,33 @@ async function terrainPart(name, fresh){
 /* The map asks for terrain as ordinary 256-px tiles; each one is drawn here from the two pictures.
    (Ordinary tiles sit correctly on the ground in 3D; a whole-picture overlay drifts there.) */
 const terrainCanvas = () => typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement("canvas"), {width:256, height:256});
+function drawTerrainTile(set, z, tx, ty){
+  const S = 256 * Math.pow(2, z), cv = terrainCanvas(), ctx = cv.getContext("2d", {willReadFrequently:true});
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  set.parts.forEach(p => {
+    const A = p.a * S, B = p.b * S, C = p.c * S, D = p.d * S, E = p.e * S - tx * 256, F = p.f * S - ty * 256, det = A * D - B * C, w = p.img.width, h = p.img.height;
+    // which piece of the picture falls on this square; only that piece is drawn
+    const us = [], vs = [];
+    [[0,0],[256,0],[0,256],[256,256]].forEach(([x, y]) => { us.push((D * (x - E) - C * (y - F)) / det); vs.push((A * (y - F) - B * (x - E)) / det); });
+    const pad = 2 + 2 / Math.sqrt(Math.abs(det));   // a little extra all around so neighboring squares blend
+    const u0 = Math.max(0, Math.floor(Math.min(...us) - pad)), v0 = Math.max(0, Math.floor(Math.min(...vs) - pad));
+    const u1 = Math.min(w, Math.ceil(Math.max(...us) + pad)), v1 = Math.min(h, Math.ceil(Math.max(...vs) + pad));
+    if (u1 <= u0 || v1 <= v0) return;
+    ctx.setTransform(A, B, C, D, E, F);
+    // half-pixel overlap at the picture's own edges hides the seam between halves
+    const kx = (w + 1) / w, ky = (h + 1) / h;
+    ctx.drawImage(p.img, u0, v0, u1 - u0, v1 - v0, u0 * kx - 0.5, v0 * ky - 0.5, (u1 - u0) * kx, (v1 - v0) * ky);
+  });
+  return cv;
+}
 maplibregl.addProtocol(TERRAIN_PROTO, async (params) => {
   const m = /\/(\d+)\/(\d+)\/(\d+)$/.exec(params.url), set = terrainImgs;
   if (!m || !set) throw new Error("no terrain");
-  const z = +m[1], tx = +m[2], ty = +m[3], S = 256 * Math.pow(2, z);
-  const cv = terrainCanvas(), ctx = cv.getContext("2d");
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  set.parts.forEach(p => {
-    ctx.setTransform(p.a * S, p.b * S, p.c * S, p.d * S, p.e * S - tx * 256, p.f * S - ty * 256);
-    ctx.drawImage(p.img, 0, 0, p.img.width, p.img.height, -0.5, -0.5, p.img.width + 1, p.img.height + 1);   // half-pixel overlap hides the seam between halves
-  });
-  const blob = cv.convertToBlob ? await cv.convertToBlob({type:"image/png"}) : await new Promise(r => cv.toBlob(r, "image/png"));
+  const cv = drawTerrainTile(set, +m[1], +m[2], +m[3]);
+  // hand the finished square straight to the map: packing it as a file first made panning slow
+  if (cv.transferToImageBitmap) return {data: cv.transferToImageBitmap()};
+  if (typeof createImageBitmap === "function") return {data: await createImageBitmap(cv)};
+  const blob = await new Promise(r => cv.toBlob(r, "image/png"));
   return {data: await blob.arrayBuffer()};
 });
 // Saved terrain shows right away. Once per app open, ask the server for each picture's small info record
@@ -1354,6 +1371,22 @@ function afterPhotoChange(){
 }
 document.addEventListener("keydown", e => { if (!viewer || viewer.editCap) return; if (zoom.s > 1.01 && e.key !== "Escape") return; if (e.key === "ArrowRight") stepViewer(1); else if (e.key === "ArrowLeft") stepViewer(-1); else if (e.key === "Escape") closeViewer(); });
 window.addEventListener("online", () => uploadPhotos());
+/* Map pictures that failed to load (no signal, weak signal): the map engine never asks for them again by itself.
+   Ask again as soon as signal is back, and every so often while any are still missing on screen. */
+const lostTiles = new WeakSet(); let lostTimer = null, lostWait = 4000;
+map.on("error", e => { if (e.tile){ lostTiles.add(e.tile); retrySoon(); } });
+function retrySoon(){ if (!lostTimer) lostTimer = setTimeout(retryLostTiles, lostWait); }
+function retryLostTiles(){
+  clearTimeout(lostTimer); lostTimer = null;
+  if (!navigator.onLine || document.hidden) return;          // starts again on "online" or when the app is back on screen
+  const caches = (map.style && map.style.sourceCaches) || {}; let n = 0;
+  for (const c of Object.values(caches)) for (const [id, t] of Object.entries(c._tiles || {}))
+    if (t.state === "errored" && lostTiles.has(t)){ lostTiles.delete(t); n++; c._reloadTile(id, "loading"); }
+  lostWait = n ? Math.min(lostWait * 2, 60000) : 4000;       // still failing: wait longer each time, up to a minute
+}
+const backOnline = () => { if (!navigator.onLine || document.hidden) return; lostWait = 4000; retryLostTiles(); };
+window.addEventListener("online", () => { setTimeout(() => { backOnline(); loadParcels(); }, 1000); });   // give the connection a second to settle
+document.addEventListener("visibilitychange", backOnline);
 
 let popup = null;
 function setSelection(feature){ const s = map.getSource("sel"); if (s) s.setData(feature ? {type:"FeatureCollection", features:[feature]} : EMPTY); }
@@ -1533,7 +1566,7 @@ function openSheet(html, opts){
   if (float){
     const size = LS.get("hm_panel_size", null);         // user-resized size (drag the bottom-right corner)
     if (size){ sh.style.width = Math.min(size.w, window.innerWidth - 24) + "px"; if (size.h) sh.style.height = Math.min(size.h, window.innerHeight - 90) + "px"; }
-    const pos = LS.get("hm_panel_pos", null) || {x:16, y:70};
+    const pos = LS.get("hm_panel_pos", null) || {x:16, y:104};
     placePanel(pos.x, pos.y);
     const head = sh.querySelector(".sheethead"); if (head) head.addEventListener("pointerdown", startPanelDrag);
   }
@@ -2334,7 +2367,7 @@ function openFamContacts(){
   const f = famGet(), c = f.call || {}, t = f.text || {};
   const field = (id, label, v, tel) => `<label for="${id}">${label}</label><input type="${tel ? "tel" : "text"}" id="${id}" maxlength="${tel ? 24 : 30}" value="${esc(v || "")}" ${tel ? 'inputmode="tel" ' : ""}autocomplete="off">`;
   openSheet(`<div class="sheethead"><h2>Family contacts</h2><button class="btn small" data-act="sheet-cancel">Close</button></div>
-    <p class="muted" style="margin-top:0">For the red Family button. Saved on this phone only.</p>
+    <p class="muted" style="margin-top:0">For the red phone button at the top left. Saved on this phone only.</p>
     <h3>Who to call</h3>${field("fcName", "Name", c.name)}${field("fcPhone", "Phone number", c.phone, 1)}
     <h3>Who to text your location</h3>${field("ftName", "Name", t.name)}${field("ftPhone", "Phone number", t.phone, 1)}
     <div class="row"><button class="btn primary" data-act="fam-save">Save</button></div>`);
