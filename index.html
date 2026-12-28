@@ -2356,8 +2356,8 @@ function famRender(){
 }
 function openFamily(){
   const t = famGet().text;
-  if (!t){ openFamContacts(); return; }
-  openSheet(`<div class="sheethead"><h2>Text my location</h2><button class="btn small" data-act="sheet-cancel">Close</button></div>
+  if (!t){ openFamContacts(true); return; }
+  openSheet(`<div class="sheethead"><h2>Text my location</h2><button class="btn small" data-act="fam-edit" data-back="1">Edit contact</button><button class="btn small" data-act="sheet-cancel">Close</button></div>
     <a class="famBtn text" id="famText" href="#">Text ${esc(t.name || t.phone)}</a>
     <div class="famBox" id="famWhere"></div>
     <p class="fam911">Life-threatening? Dial 911 first.</p>`);
@@ -2367,18 +2367,19 @@ function openFamily(){
     e => { famErr = e.code || 2; famRender(); }, {enableHighAccuracy:true, maximumAge:5000, timeout:20000});
   famTimer = setInterval(famRender, 1000);
 }
-function openFamContacts(){
+function openFamContacts(back){                                     // back: saving returns to the "Text my location" card
   const f = famGet(), t = f.text || f.call || {};                  // someone who had only saved a call contact finds it filled in here
   openSheet(`<div class="sheethead"><h2>Family contact</h2><button class="btn small" data-act="sheet-cancel">Close</button></div>
     <p class="muted" style="margin-top:0">Who to text your location. Saved on this phone only.</p>
     <label for="ftName">Name</label><input type="text" id="ftName" maxlength="30" value="${esc(t.name || "")}" autocomplete="off">
     <label for="ftPhone">Phone number</label><input type="tel" id="ftPhone" maxlength="24" value="${esc(t.phone || "")}" inputmode="tel" autocomplete="off">
-    <div class="row"><button class="btn primary" data-act="fam-save">Save</button></div>`);
+    <div class="row"><button class="btn primary" data-act="fam-save"${back ? ' data-back="1"' : ""}>Save</button></div>`);
 }
-function saveFamContacts(){
+function saveFamContacts(back){
   const name = $("#ftName").value.trim(), phone = $("#ftPhone").value.trim(), any = !!(name || phone);
   if (any && !telOk(phone)){ toast("Enter a full phone number" + (name ? " for " + name : "")); $("#ftPhone").focus(); return; }
   LS.set(FAM_KEY, any ? {text:{name, phone}} : {}); closeSheet(); toast(any ? "Family contact saved" : "Family contact cleared");
+  if (any && back) openFamily();
 }
 $("#famBtn").addEventListener("click", openFamily);                 // works while a track is recording, too
 
@@ -2499,8 +2500,8 @@ document.addEventListener("click", async e => {
     case "wx-day": openWeatherDay(+el.dataset.k); break;
     case "wx-now": openWeather(); break;
     case "tour": closeSheet(); startTour(); break;
-    case "fam-edit": openFamContacts(); break;
-    case "fam-save": saveFamContacts(); break;
+    case "fam-edit": openFamContacts(!!el.dataset.back); break;
+    case "fam-save": saveFamContacts(!!el.dataset.back); break;
     case "sheet-cancel": if (editing) clearDraft(); editing = null; stagedPhotos.forEach(x => URL.revokeObjectURL(x.url)); stagedPhotos = []; closeSheet(); break;
     case "photo-view": openViewer(id, +el.dataset.i || 0); break;
     case "photo-cam": saveDraft(); $("#pCam").click(); break;
